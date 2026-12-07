@@ -87,3 +87,12 @@ app.*.map.json
 
 # Widget Preview
 .widget_preview/
+
+# Firebase 로컬 캐시
+.firebase/
+
+# Firebase Admin SDK 서비스 계정 키
+*firebase-adminsdk*.json
+
+# 팀원에게 공유할 환경변수 예시
+!.env.example
