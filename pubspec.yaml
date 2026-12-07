@@ -38,6 +38,8 @@ dependencies:
   firebase_auth: ^7.1.0
   cloud_firestore: ^7.2.0
   google_sign_in: ^7.2.0
+  http: ^1.2.0
+  flutter_svg: ^2.5.1
 
 dev_dependencies:
   flutter_test:
@@ -63,6 +65,7 @@ flutter:
 
   assets:
     - assets/auth/
+    - assets/home/
     - assets/fonts/Inter-OFL.txt
     - assets/fonts/NotoSansKR-OFL.txt
 

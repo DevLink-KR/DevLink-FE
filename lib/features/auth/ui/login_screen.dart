@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:google_sign_in/google_sign_in.dart';
 
 import '../../../app/app_theme.dart';
 import '../data/auth_service.dart';
@@ -57,11 +56,11 @@ class _LoginScreenState extends State<LoginScreen> {
     setState(() => _signingIn = method);
     try {
       await action(auth);
-    } on GoogleSignInException catch (error) {
-      if (mounted && error.code != GoogleSignInExceptionCode.canceled) {
-        showAuthMessage(context, authErrorMessage(error));
+      if (mounted) {
+        Navigator.of(context)
+            .pushNamedAndRemoveUntil('/projects', (route) => false);
       }
-    } on Exception catch (error) {
+    } catch (error) {
       if (mounted) showAuthMessage(context, authErrorMessage(error));
     } finally {
       if (mounted) setState(() => _signingIn = null);
@@ -74,7 +73,7 @@ class _LoginScreenState extends State<LoginScreen> {
     if (navigator.canPop()) {
       navigator.pop();
     } else if (widget.auth == null && widget.authUnavailableMessage == null) {
-      navigator.pushReplacementNamed('/projects');
+      navigator.pushNamedAndRemoveUntil('/projects', (route) => false);
     } else {
       showAuthMessage(context, '교내 프로젝트를 보려면 로그인해 주세요.');
     }

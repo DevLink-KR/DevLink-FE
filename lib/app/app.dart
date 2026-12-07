@@ -20,13 +20,17 @@ class DevLinkApp extends StatelessWidget {
   Widget build(BuildContext context) {
     final service = auth;
 
-    Widget guarded(Widget Function(User) builder, Widget preview) {
+    Widget guarded(Widget Function(User?) builder, Widget preview) {
       if (service == null) return preview;
       return _AuthGate(auth: service, signedInBuilder: builder);
     }
 
-    Widget home(User user) => AccountHome(
-      key: ValueKey((user.uid, user.displayName)),
+    Widget home(User? user) => AccountHome(
+      key: ValueKey((
+        user?.uid,
+        user?.displayName,
+        AuthService.backendUserSession?['email'],
+      )),
       user: user,
       auth: service!,
     );
@@ -66,7 +70,7 @@ class _AuthGate extends StatelessWidget {
   const _AuthGate({required this.auth, required this.signedInBuilder});
 
   final AuthService auth;
-  final Widget Function(User) signedInBuilder;
+  final Widget Function(User?) signedInBuilder;
 
   @override
   Widget build(BuildContext context) {

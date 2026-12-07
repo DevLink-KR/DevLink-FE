@@ -1,31 +1,44 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_auth/firebase_auth.dart' as fb;
 import 'package:google_sign_in/google_sign_in.dart';
+
+import 'api_auth_service.dart';
 
 class AuthService {
   AuthService(this._auth, this._firestore);
 
-  final FirebaseAuth _auth;
-  final FirebaseFirestore _firestore;
+  final fb.FirebaseAuth? _auth;
+  final FirebaseFirestore? _firestore;
   final _google = GoogleSignIn.instance;
+  final ApiAuthService apiAuth = ApiAuthService();
   Future<void>? _googleInitialization;
 
-  late final Stream<User?> users = _auth.userChanges();
-  User? get currentUser => _auth.currentUser;
+  static Map<String, dynamic>? _backendUserSession;
+  static Map<String, dynamic>? get backendUserSession => _backendUserSession;
+
+  late final Stream<fb.User?> users =
+      _auth?.userChanges() ?? const Stream.empty();
+  fb.User? get currentUser => _auth?.currentUser;
+
+  bool get isBackendLoggedIn => _backendUserSession != null;
+
+  fb.FirebaseAuth get firebase =>
+      _auth ?? (throw StateError('Firebase 초기화 실패'));
 
   Future<void> signInWithEmail(String email, String password) async {
-    await _auth.signInWithEmailAndPassword(email: email, password: password);
+    await firebase.signInWithEmailAndPassword(email: email, password: password);
   }
 
   Future<bool> createAccount(String name, String email, String password) async {
-    final result = await _auth.createUserWithEmailAndPassword(
+    final credential = await firebase.createUserWithEmailAndPassword(
       email: email,
       password: password,
     );
     try {
-      await result.user!.updateDisplayName(name);
+      await credential.user!.updateDisplayName(name);
+      await loadProfileName(credential.user!);
       return true;
-    } on FirebaseAuthException {
+    } on Exception {
       return false;
     }
   }
@@ -40,74 +53,82 @@ class AuthService {
   }
 
   Future<void> signInWithGoogle() async {
+    final auth = firebase;
     await _initializeGoogle();
     final account = await _google.authenticate();
-    final idToken = account.authentication.idToken;
-    if (idToken == null) {
-      throw FirebaseAuthException(code: 'invalid-credential');
-    }
-    await _auth.signInWithCredential(
-      GoogleAuthProvider.credential(idToken: idToken),
+    final token = account.authentication.idToken;
+    if (token == null) throw StateError('Google 인증 정보 누락');
+    await auth.signInWithCredential(
+      fb.GoogleAuthProvider.credential(idToken: token),
     );
   }
 
   Future<void> signOut() async {
+    _backendUserSession = null;
     final usedGoogle =
         currentUser?.providerData.any(
-          (provider) => provider.providerId == GoogleAuthProvider.PROVIDER_ID,
+          (provider) =>
+              provider.providerId == fb.GoogleAuthProvider.PROVIDER_ID,
         ) ??
         false;
 
-    await _auth.signOut();
+    if (_auth != null) {
+      try {
+        await _auth.signOut();
+      } catch (_) {}
+    }
     if (usedGoogle) {
-      await _initializeGoogle();
-      await _google.signOut();
+      try {
+        await _initializeGoogle();
+        await _google.signOut();
+      } catch (_) {}
     }
   }
 
-  Future<String?> loadProfileName(User user) {
-    final reference = _firestore.collection('users').doc(user.uid);
-    final name = user.displayName?.trim();
-    if (name == null || name.isEmpty) {
-      return reference.get().then(
-        (snapshot) => snapshot.data()?['displayName'] as String?,
-      );
-    }
+  Future<String?> loadProfileName(fb.User user) async {
+    if (_firestore == null) return user.displayName;
+    try {
+      final reference = _firestore.collection('users').doc(user.uid);
+      final name = user.displayName?.trim();
+      if (name == null || name.isEmpty) {
+        return await reference.get().then(
+          (snapshot) => snapshot.data()?['displayName'] as String?,
+        );
+      }
 
-    final displayName = String.fromCharCodes(name.runes.take(40));
-    return _firestore.runTransaction((transaction) async {
-      final snapshot = await transaction.get(reference);
-      if (snapshot.exists) return snapshot.data()?['displayName'] as String?;
+      final displayName = String.fromCharCodes(name.runes.take(40));
+      return await _firestore.runTransaction((transaction) async {
+        final snapshot = await transaction.get(reference);
+        if (snapshot.exists) return snapshot.data()?['displayName'] as String?;
 
-      transaction.set(reference, <String, Object>{
-        'displayName': displayName,
-        'createdAt': FieldValue.serverTimestamp(),
+        transaction.set(reference, <String, Object>{
+          'displayName': displayName,
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+        return displayName;
       });
-      return displayName;
-    });
+    } catch (_) {
+      return user.displayName;
+    }
   }
 }
 
 String authErrorMessage(Object error) {
-  if (error is FirebaseAuthException) {
+  if (error is fb.FirebaseAuthException) {
     return switch (error.code) {
-      'invalid-email' => '이메일 주소를 확인해 주세요.',
       'invalid-credential' ||
       'wrong-password' ||
-      'user-not-found' => '이메일과 비밀번호를 확인해 주세요.',
-      'email-already-in-use' => '이미 사용 중인 이메일이에요. 로그인해 주세요.',
-      'account-exists-with-different-credential' =>
-        '이 이메일은 다른 로그인 방식으로 가입되어 있어요.',
-      'weak-password' => '더 강한 비밀번호를 입력해 주세요.',
-      'user-disabled' => '이 계정은 현재 사용할 수 없어요.',
-      'too-many-requests' => '요청이 너무 많아요. 잠시 후 다시 시도해 주세요.',
+      'user-not-found' => '이메일 또는 비밀번호를 확인해 주세요.',
+      'email-already-in-use' => '이미 가입된 이메일이에요.',
+      'weak-password' => '더 안전한 비밀번호를 입력해 주세요.',
       'network-request-failed' => '네트워크 연결을 확인해 주세요.',
-      'operation-not-allowed' => '이 로그인 방식을 현재 사용할 수 없어요.',
-      _ => '계정 인증 중 문제가 발생했어요. 다시 시도해 주세요.',
+      'too-many-requests' => '잠시 후 다시 시도해 주세요.',
+      _ => '인증에 실패했어요. 다시 시도해 주세요.',
     };
   }
-  if (error is GoogleSignInException) {
-    return 'Google 로그인에 실패했어요. 계정과 네트워크 연결을 확인해 주세요.';
+  if (error is GoogleSignInException &&
+      error.code == GoogleSignInExceptionCode.canceled) {
+    return 'Google 로그인을 취소했어요.';
   }
-  return '요청을 완료하지 못했어요. 다시 시도해 주세요.';
+  return '로그인 처리에 실패했어요. 연결과 앱 인증 설정을 확인해 주세요.';
 }

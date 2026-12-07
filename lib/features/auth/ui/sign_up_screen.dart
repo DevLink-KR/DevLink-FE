@@ -52,10 +52,9 @@ class _SignUpScreenState extends State<SignUpScreen> {
         _password.text,
       );
       if (!mounted) return;
-      if (!nameSaved) {
-        showAuthMessage(context, '계정은 만들었지만 아이디를 저장하지 못했어요.');
-      }
-      Navigator.of(context).pop();
+      if (!nameSaved) showAuthMessage(context, '계정은 생성됐어요. 프로필 이름은 저장하지 못했어요.');
+      Navigator.of(context)
+          .pushNamedAndRemoveUntil('/projects', (route) => false);
     } on Exception catch (error) {
       if (mounted) showAuthMessage(context, authErrorMessage(error));
     } finally {
@@ -86,6 +85,14 @@ class _SignUpScreenState extends State<SignUpScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: 12,
             children: [
+              AuthTextField(
+                controller: _email,
+                label: '이메일',
+                hint: 'name@example.com',
+                keyboardType: TextInputType.emailAddress,
+                autofillHints: const [AutofillHints.email],
+                validator: validateAuthEmail,
+              ),
               AuthTextField(
                 controller: _name,
                 label: '아이디',
