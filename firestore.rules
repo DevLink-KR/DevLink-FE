@@ -1,0 +1,27 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // A private users/{uid} profile stores a display name and an immutable
+    // server-generated creation time. No contact or privilege fields are stored.
+    function isOwner(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    function isValidProfile(data) {
+      return data.keys().hasAll(['displayName', 'createdAt'])
+        && data.keys().hasOnly(['displayName', 'createdAt'])
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 40
+        && data.createdAt is timestamp
+        && data.createdAt == request.time;
+    }
+
+    match /users/{uid} {
+      allow get: if isOwner(uid);
+      allow create: if isOwner(uid)
+        && isValidProfile(request.resource.data);
+    }
+  }
+}

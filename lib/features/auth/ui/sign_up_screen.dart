@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
 
 import '../../../app/app_theme.dart';
+import '../data/auth_service.dart';
 import 'auth_widgets.dart';
 
 class SignUpScreen extends StatefulWidget {
-  const SignUpScreen({super.key});
+  const SignUpScreen({super.key, this.auth, this.authUnavailableMessage});
+
+  final AuthService? auth;
+  final String? authUnavailableMessage;
 
   @override
   State<SignUpScreen> createState() => _SignUpScreenState();
@@ -15,18 +19,52 @@ class _SignUpScreenState extends State<SignUpScreen> {
   static final _digit = RegExp(r'[0-9]');
 
   final _formKey = GlobalKey<FormState>();
+  final _name = TextEditingController();
+  final _email = TextEditingController();
   final _password = TextEditingController();
+  bool _submitting = false;
 
   @override
   void dispose() {
+    _name.dispose();
+    _email.dispose();
     _password.dispose();
     super.dispose();
   }
 
-  void _submit() {
-    if (!_formKey.currentState!.validate()) return;
+  Future<void> _submit() async {
+    if (_submitting || !_formKey.currentState!.validate()) return;
+    final auth = widget.auth;
+    if (auth == null) {
+      showAuthMessage(
+        context,
+        widget.authUnavailableMessage ?? 'Firebase 인증은 현재 Android에서 사용할 수 있어요.',
+      );
+      return;
+    }
+
     FocusScope.of(context).unfocus();
-    showAuthUnavailable(context, '회원가입은 아직 연동되지 않았어요.');
+    setState(() => _submitting = true);
+    try {
+      final nameSaved = await auth.createAccount(
+        _name.text.trim(),
+        _email.text.trim(),
+        _password.text,
+      );
+      if (!mounted) return;
+      if (!nameSaved) {
+        showAuthMessage(context, '계정은 만들었지만 아이디를 저장하지 못했어요.');
+      }
+      Navigator.of(context).pop();
+    } on Exception catch (error) {
+      if (mounted) showAuthMessage(context, authErrorMessage(error));
+    } finally {
+      if (mounted) setState(() => _submitting = false);
+    }
+  }
+
+  void _back() {
+    if (!_submitting) Navigator.of(context).pop();
   }
 
   @override
@@ -38,7 +76,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
       backLeft: 16,
       headerTop: 117,
       formGap: 18,
-      onBack: () => Navigator.of(context).pop(),
+      onBack: _back,
       child: AutofillGroup(
         onDisposeAction: AutofillContextAction.cancel,
         child: Form(
@@ -49,18 +87,16 @@ class _SignUpScreenState extends State<SignUpScreen> {
             spacing: 12,
             children: [
               AuthTextField(
+                controller: _name,
                 label: '아이디',
                 hint: '사용할 아이디를 입력해 주세요',
                 autofillHints: const [AutofillHints.newUsername],
-                validator: (value) =>
-                    (value?.trim().isEmpty ?? true) ? '아이디를 입력해 주세요.' : null,
-              ),
-              const AuthTextField(
-                label: '이메일',
-                hint: 'name@example.com',
-                keyboardType: TextInputType.emailAddress,
-                autofillHints: [AutofillHints.email],
-                validator: validateAuthEmail,
+                validator: (value) {
+                  final name = value?.trim() ?? '';
+                  if (name.isEmpty) return '아이디를 입력해 주세요.';
+                  if (name.runes.length > 40) return '아이디는 40자 이내로 입력해 주세요.';
+                  return null;
+                },
               ),
               Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -106,11 +142,14 @@ class _SignUpScreenState extends State<SignUpScreen> {
                 },
               ),
               const _TermsAgreement(),
-              AuthPrimaryButton(label: '계정 만들기', onPressed: _submit),
+              AuthPrimaryButton(
+                label: _submitting ? '계정 생성 중' : '계정 만들기',
+                onPressed: _submitting ? null : _submit,
+              ),
               AuthFooterLink(
                 prompt: '이미 계정이 있나요?',
                 action: '로그인',
-                onPressed: () => Navigator.of(context).pop(),
+                onPressed: _submitting ? null : _back,
               ),
             ],
           ),

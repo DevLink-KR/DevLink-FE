@@ -287,7 +287,7 @@ class AuthPrimaryButton extends StatelessWidget {
   });
 
   final String label;
-  final VoidCallback onPressed;
+  final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context) {
@@ -324,7 +324,7 @@ class AuthFooterLink extends StatelessWidget {
 
   final String prompt;
   final String action;
-  final VoidCallback onPressed;
+  final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context) {
@@ -360,7 +360,7 @@ String? validateAuthEmail(String? value) {
   return null;
 }
 
-void showAuthUnavailable(BuildContext context, String message) {
+void showAuthMessage(BuildContext context, String message) {
   final messenger = ScaffoldMessenger.of(context);
   messenger
     ..hideCurrentSnackBar()

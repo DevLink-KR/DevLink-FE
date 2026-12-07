@@ -1,31 +1,82 @@
 import 'package:flutter/material.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 
 import '../../../app/app_theme.dart';
+import '../data/auth_service.dart';
 import 'auth_widgets.dart';
 import 'sign_up_screen.dart';
 
 class LoginScreen extends StatefulWidget {
-  const LoginScreen({super.key});
+  const LoginScreen({super.key, this.auth, this.authUnavailableMessage});
+
+  final AuthService? auth;
+  final String? authUnavailableMessage;
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
 }
 
+enum _SignInMethod { email, google }
+
 class _LoginScreenState extends State<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
+  final _email = TextEditingController();
+  final _password = TextEditingController();
+  _SignInMethod? _signingIn;
 
-  void _submit() {
-    if (!_formKey.currentState!.validate()) return;
+  @override
+  void dispose() {
+    _email.dispose();
+    _password.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (_signingIn != null || !_formKey.currentState!.validate()) return;
+    await _signIn(
+      _SignInMethod.email,
+      (auth) => auth.signInWithEmail(_email.text.trim(), _password.text),
+    );
+  }
+
+  Future<void> _signIn(
+    _SignInMethod method,
+    Future<void> Function(AuthService) action,
+  ) async {
+    if (_signingIn != null) return;
+    final auth = widget.auth;
+    if (auth == null) {
+      showAuthMessage(
+        context,
+        widget.authUnavailableMessage ?? 'Firebase 인증은 현재 Android에서 사용할 수 있어요.',
+      );
+      return;
+    }
+
     FocusScope.of(context).unfocus();
-    showAuthUnavailable(context, '이메일 로그인은 아직 연동되지 않았어요.');
+    setState(() => _signingIn = method);
+    try {
+      await action(auth);
+    } on GoogleSignInException catch (error) {
+      if (mounted && error.code != GoogleSignInExceptionCode.canceled) {
+        showAuthMessage(context, authErrorMessage(error));
+      }
+    } on Exception catch (error) {
+      if (mounted) showAuthMessage(context, authErrorMessage(error));
+    } finally {
+      if (mounted) setState(() => _signingIn = null);
+    }
   }
 
   void _back() {
+    if (_signingIn != null) return;
     final navigator = Navigator.of(context);
     if (navigator.canPop()) {
       navigator.pop();
-    } else {
+    } else if (widget.auth == null && widget.authUnavailableMessage == null) {
       navigator.pushReplacementNamed('/projects');
+    } else {
+      showAuthMessage(context, '교내 프로젝트를 보려면 로그인해 주세요.');
     }
   }
 
@@ -48,14 +99,16 @@ class _LoginScreenState extends State<LoginScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: 15,
             children: [
-              const AuthTextField(
+              AuthTextField(
+                controller: _email,
                 label: '이메일',
                 hint: 'name@example.com',
                 keyboardType: TextInputType.emailAddress,
-                autofillHints: [AutofillHints.email],
+                autofillHints: const [AutofillHints.email],
                 validator: validateAuthEmail,
               ),
               AuthTextField(
+                controller: _password,
                 label: '비밀번호',
                 hint: '비밀번호를 입력해 주세요',
                 password: true,
@@ -65,25 +118,36 @@ class _LoginScreenState extends State<LoginScreen> {
                 validator: (value) =>
                     (value?.isEmpty ?? true) ? '비밀번호를 입력해 주세요.' : null,
               ),
-              AuthPrimaryButton(label: '로그인', onPressed: _submit),
+              AuthPrimaryButton(
+                label: _signingIn == _SignInMethod.email ? '로그인 중' : '로그인',
+                onPressed: _signingIn == null ? _submit : null,
+              ),
               const _LoginSeparator(),
               _GoogleSignInButton(
-                onPressed: () {
-                  FocusScope.of(context).unfocus();
-                  showAuthUnavailable(context, 'Google 로그인은 아직 연동되지 않았어요.');
-                },
+                onPressed: _signingIn == null
+                    ? () => _signIn(
+                        _SignInMethod.google,
+                        (auth) => auth.signInWithGoogle(),
+                      )
+                    : null,
               ),
               AuthFooterLink(
                 prompt: '처음이신가요?',
                 action: '회원가입',
-                onPressed: () {
-                  FocusScope.of(context).unfocus();
-                  Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const SignUpScreen(),
-                    ),
-                  );
-                },
+                onPressed: _signingIn != null
+                    ? null
+                    : () {
+                        FocusScope.of(context).unfocus();
+                        Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => SignUpScreen(
+                              auth: widget.auth,
+                              authUnavailableMessage:
+                                  widget.authUnavailableMessage,
+                            ),
+                          ),
+                        );
+                      },
               ),
             ],
           ),
@@ -123,7 +187,7 @@ class _LoginSeparator extends StatelessWidget {
 class _GoogleSignInButton extends StatelessWidget {
   const _GoogleSignInButton({required this.onPressed});
 
-  final VoidCallback onPressed;
+  final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context) {
