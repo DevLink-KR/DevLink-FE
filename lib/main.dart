@@ -13,8 +13,13 @@ Future<void> main() async {
     if (Firebase.apps.isEmpty) {
       await Firebase.initializeApp();
     }
-  } catch (e) {
-    debugPrint('Firebase initialization warning (using backend fallback): $e');
+  } catch (_) {
+    runApp(
+      const DevLinkApp(
+        authUnavailableMessage: '인증 서비스를 시작하지 못했어요. 연결 상태를 확인하고 앱을 다시 실행해 주세요.',
+      ),
+    );
+    return;
   }
 
   FirebaseAuth? authInstance;

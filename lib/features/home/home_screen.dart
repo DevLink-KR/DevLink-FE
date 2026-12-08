@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../app/app_theme.dart';
+import '../../core/network/api_client.dart';
 import '../application/applications_screen.dart';
+import '../profile/ui/profile_screen.dart';
 import '../auth/data/auth_service.dart';
 import '../auth/ui/auth_widgets.dart';
 import '../auth/ui/login_screen.dart';
@@ -36,6 +38,7 @@ class _HomeScreenState extends State<HomeScreen> {
   List<ProjectPost> _allPosts = [];
   bool _isLoading = true;
   bool _loadFailed = false;
+  String? _loadError;
 
   // 필터 및 검색 상태
   final TextEditingController _searchController = TextEditingController();
@@ -53,6 +56,7 @@ class _HomeScreenState extends State<HomeScreen> {
     setState(() {
       _isLoading = true;
       _loadFailed = false;
+      _loadError = null;
     });
     try {
       final posts = await (widget.loadProjects ?? _projectApi.fetchProjects)();
@@ -62,10 +66,13 @@ class _HomeScreenState extends State<HomeScreen> {
           _isLoading = false;
         });
       }
-    } catch (_) {
+    } catch (error) {
       if (mounted) {
         setState(() {
           _loadFailed = true;
+          _loadError = error is ApiException
+              ? error.message
+              : '프로젝트를 불러오지 못했어요.';
           _isLoading = false;
         });
       }
@@ -126,7 +133,11 @@ class _HomeScreenState extends State<HomeScreen> {
       }
       return true;
     }).toList();
-    posts.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    posts.sort((a, b) {
+      if (a.createdAt == null) return b.createdAt == null ? 0 : 1;
+      if (b.createdAt == null) return -1;
+      return b.createdAt!.compareTo(a.createdAt!);
+    });
     return posts;
   }
 
@@ -137,44 +148,54 @@ class _HomeScreenState extends State<HomeScreen> {
         MediaQuery.sizeOf(context).width < 400 || scaler.scale(22) > 28;
     return Scaffold(
       backgroundColor: Colors.white,
-      appBar: PreferredSize(
-        preferredSize: Size.fromHeight(
-          compact
-              ? scaler.scale(26) + scaler.scale(19) + 80
-              : scaler.scale(26) + 54,
-        ),
-        child: SafeArea(
-          bottom: false,
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 720),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 24,
-                  vertical: 12,
-                ),
-                child: compact
-                    ? Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          _brand(context),
-                          const SizedBox(height: 8),
-                          Align(
-                            alignment: Alignment.centerRight,
-                            child: _createButton(),
-                          ),
-                        ],
-                      )
-                    : Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [_brand(context), _createButton()],
+      appBar: _currentIndex == 3
+          ? AppBar(
+              title: const Text('프로필'),
+              centerTitle: true,
+              automaticallyImplyLeading: false,
+              backgroundColor: Colors.white,
+              surfaceTintColor: Colors.transparent,
+              elevation: 0,
+              scrolledUnderElevation: 0,
+            )
+          : PreferredSize(
+              preferredSize: Size.fromHeight(
+                compact
+                    ? scaler.scale(26) + scaler.scale(19) + 80
+                    : scaler.scale(26) + 54,
+              ),
+              child: SafeArea(
+                bottom: false,
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 720),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 24,
+                        vertical: 12,
                       ),
+                      child: compact
+                          ? Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                _brand(context),
+                                const SizedBox(height: 8),
+                                Align(
+                                  alignment: Alignment.centerRight,
+                                  child: _createButton(),
+                                ),
+                              ],
+                            )
+                          : Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [_brand(context), _createButton()],
+                            ),
+                    ),
+                  ),
+                ),
               ),
             ),
-          ),
-        ),
-      ),
       body: SafeArea(
         top: false,
         child: Center(
@@ -193,7 +214,11 @@ class _HomeScreenState extends State<HomeScreen> {
                     ? const ApplicationsScreen()
                     : const SizedBox.shrink(),
                 _currentIndex == 3
-                    ? _buildProfileTab(context)
+                    ? ProfileScreen(
+                        user: widget.user,
+                        auth: widget.auth,
+                        onSignOut: widget.onSignOut,
+                      )
                     : const SizedBox.shrink(),
               ],
             ),
@@ -417,7 +442,10 @@ class _HomeScreenState extends State<HomeScreen> {
                         color: Color(0xFF646367),
                       ),
                       const SizedBox(height: 16),
-                      const Text('프로젝트를 불러오지 못했어요.'),
+                      Text(
+                        _loadError ?? '프로젝트를 불러오지 못했어요.',
+                        textAlign: TextAlign.center,
+                      ),
                       const SizedBox(height: 8),
                       const Text(
                         '연결 상태를 확인하고 다시 시도해 주세요.',
@@ -495,159 +523,6 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ],
         ),
-      ),
-    );
-  }
-
-  Widget _buildProfileTab(BuildContext context) {
-    final user = widget.user;
-    final backendSession = AuthService.backendUserSession;
-    final email = user?.email ?? backendSession?['email'] ?? '인증된 학생 계정';
-    final name = user?.displayName ?? backendSession?['username'] ?? '학생';
-
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // 프로필 카드
-          Container(
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: const Color(0xFFE9ECEF)),
-            ),
-            child: Row(
-              children: [
-                CircleAvatar(
-                  radius: 30,
-                  backgroundColor: Theme.of(context).colorScheme.primary,
-                  child: Text(
-                    name.isNotEmpty ? name[0] : 'S',
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 24,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Text(
-                            name,
-                            style: const TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 6,
-                              vertical: 2,
-                            ),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFE6FCF5),
-                              borderRadius: BorderRadius.circular(4),
-                            ),
-                            child: const Text(
-                              'DevLink 멤버',
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.bold,
-                                color: Color(0xFF0CA678),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        email,
-                        style: const TextStyle(
-                          fontSize: 13,
-                          color: Color(0xFF868E96),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 24),
-
-          // 내 관심 분야 및 역할
-          const Text(
-            '내 관심 정보',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 12),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: const Color(0xFFE9ECEF)),
-            ),
-            child: const Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  '아직 등록된 관심 역할이 없어요.',
-                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
-                ),
-                SizedBox(height: 8),
-                Text(
-                  '아직 등록된 보유 기술이 없어요.',
-                  style: TextStyle(fontSize: 13, color: Color(0xFF6C757D)),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 24),
-
-          // 계정 관리 목록
-          const Text(
-            '계정 및 보안',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 12),
-          Card(
-            margin: EdgeInsets.zero,
-            child: Column(
-              children: [
-                ListTile(
-                  leading: const Icon(Icons.lock_outline),
-                  title: const Text('비밀번호 변경'),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('비밀번호 변경 화면으로 이동합니다.')),
-                    );
-                  },
-                ),
-                const Divider(height: 1, color: Color(0xFFF1F3F5)),
-                if (widget.onSignOut != null)
-                  ListTile(
-                    leading: const Icon(Icons.logout, color: Colors.redAccent),
-                    title: const Text(
-                      '로그아웃',
-                      style: TextStyle(color: Colors.redAccent),
-                    ),
-                    onTap: widget.onSignOut,
-                  ),
-              ],
-            ),
-          ),
-        ],
       ),
     );
   }

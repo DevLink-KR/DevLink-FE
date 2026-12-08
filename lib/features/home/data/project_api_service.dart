@@ -1,79 +1,89 @@
-import 'dart:convert';
-
-import 'package:flutter/foundation.dart';
-import 'package:http/http.dart' as http;
-
+import '../../../core/network/api_client.dart';
 import 'project_model.dart';
 
 class ProjectApiService {
-  static String get baseUrl {
-    if (kIsWeb) {
-      return 'http://localhost:8080/api/projects';
-    }
-    switch (defaultTargetPlatform) {
-      case TargetPlatform.android:
-        return 'http://10.0.2.2:8080/api/projects';
-      case TargetPlatform.iOS:
-      case TargetPlatform.macOS:
-      case TargetPlatform.windows:
-      case TargetPlatform.linux:
-      case TargetPlatform.fuchsia:
-        return 'http://localhost:8080/api/projects';
-    }
-  }
+  ProjectApiService({ApiClient? api}) : _api = api ?? ApiClient();
+  final ApiClient _api;
 
   Future<List<ProjectPost>> fetchProjects() async {
-    final url = Uri.parse(baseUrl);
+    final response = await _api.get('/api/projects');
+    final dynamic rows = response is Map<String, dynamic>
+        ? response['content']
+        : response;
+    if (rows is! List) throw const ApiException('프로젝트 목록 응답 형식을 확인해 주세요.');
     try {
-      final response = await http
-          .get(url, headers: {'Content-Type': 'application/json'})
-          .timeout(const Duration(seconds: 10));
-      if (response.statusCode == 200) {
-        final List<dynamic> data = jsonDecode(utf8.decode(response.bodyBytes));
-        return data.map((json) {
-          final typeStr = json['type'] as String? ?? 'competition';
-          ProjectType pType = ProjectType.competition;
-          if (typeStr == 'club') pType = ProjectType.club;
-          if (typeStr == 'course') pType = ProjectType.course;
-
-          final tech = json['techStack'];
-          final techList = tech is List
-              ? tech.cast<String>()
-              : (tech as String? ?? '')
-                    .split(',')
-                    .where((item) => item.trim().isNotEmpty)
-                    .map((item) => item.trim())
-                    .toList();
-
-          return ProjectPost(
-            id: json['id'].toString(),
-            title: json['title'] as String? ?? '제목 없음',
-            type: pType,
-            description: json['description'] as String? ?? '',
-            authorName: json['authorName'] as String? ?? '익명',
-            schoolName: json['schoolName'] as String? ?? '우리 학교',
-            createdAt: DateTime.parse(json['createdAt'] as String),
-            deadline: DateTime.parse(json['deadline'] as String),
-            location: json['location'] as String? ?? '',
-            roles: (json['roles'] as List<dynamic>? ?? [])
-                .map(
-                  (role) => ProjectRole(
-                    roleName: role['roleName'] as String,
-                    requiredCount: role['requiredCount'] as int,
-                    currentCount: role['currentCount'] as int? ?? 0,
-                  ),
-                )
-                .toList(),
-            isClosed: json['isClosed'] as bool? ?? false,
-            techStack: techList,
-          );
-        }).toList();
-      }
-    } catch (e) {
-      rethrow;
+      return rows.map((row) => _project(row as Map<String, dynamic>)).toList();
+    } on FormatException {
+      throw const ApiException('프로젝트 날짜 형식을 확인해 주세요.');
+    } on TypeError {
+      throw const ApiException('프로젝트 응답 필드 형식을 확인해 주세요.');
     }
-    throw Exception('프로젝트 목록을 불러오지 못했어요.');
   }
+
+  ProjectPost _project(Map<String, dynamic> json) {
+    if (json['id'] == null || json['title'] is! String) {
+      throw const ApiException('프로젝트 ID 또는 제목이 없어요.');
+    }
+    final category = (json['category'] ?? json['type'] ?? '')
+        .toString()
+        .toLowerCase();
+    final type = switch (category) {
+      'club' || '동아리' => ProjectType.club,
+      'competition' || '교내 대회' => ProjectType.competition,
+      'course' || '전공 프로젝트' => ProjectType.course,
+      _ => ProjectType.other,
+    };
+    final owner = json['owner'] as Map<String, dynamic>?;
+    final roles = json['positions'] ?? json['roles'] ?? <dynamic>[];
+    final skills = json['skills'] ?? json['techStack'] ?? <dynamic>[];
+    final techStack = skills is String
+        ? skills
+              .split(',')
+              .map((value) => value.trim())
+              .where((value) => value.isNotEmpty)
+              .toList()
+        : (skills as List).map((value) {
+            if (value is String) return value;
+            final skill = value as Map<String, dynamic>;
+            return (skill['skill'] as Map<String, dynamic>? ?? skill)['name']
+                as String;
+          }).toList();
+    return ProjectPost(
+      id: json['id'].toString(),
+      title: json['title'] as String,
+      type: type,
+      description: json['description'] as String? ?? '',
+      authorName:
+          json['authorName'] as String? ??
+          owner?['username'] as String? ??
+          '이름 미등록',
+      createdAt: _date(json['createdAt']),
+      deadline: _date(json['deadline']),
+      location: json['location'] as String? ?? '',
+      techStack: techStack,
+      isClosed: json['status'] == 'CLOSED' || json['isClosed'] == true,
+      roles: (roles as List).map((value) {
+        final role = value as Map<String, dynamic>;
+        final code = (role['role'] ?? role['roleName']) as String;
+        final label = switch (code) {
+          'FRONTEND' => '프론트엔드',
+          'BACKEND' => '백엔드',
+          'FULLSTACK' => '풀스택',
+          'MOBILE' => '앱 개발',
+          'AI' => 'AI 개발',
+          _ => code,
+        };
+        return ProjectRole(
+          roleName: label,
+          requiredCount: (role['capacity'] ?? role['requiredCount']) as int,
+          currentCount: role['currentCount'] as int?,
+        );
+      }).toList(),
+    );
+  }
+
+  DateTime? _date(dynamic value) =>
+      value == null || value == '' ? null : DateTime.parse(value as String);
 
   Future<bool> createProject({
     required String title,
@@ -84,26 +94,16 @@ class ProjectApiService {
     required String location,
     required String techStack,
   }) async {
-    final url = Uri.parse(baseUrl);
-    try {
-      final response = await http.post(
-        url,
-        headers: {'Content-Type': 'application/json'},
-        body: jsonEncode({
-          'title': title,
-          'type': type,
-          'description': description,
-          'authorName': authorName,
-          'schoolName': '우리 학교',
-          'deadline': deadline,
-          'location': location,
-          'techStack': techStack,
-        }),
-      );
-      return response.statusCode == 200;
-    } catch (e) {
-      debugPrint('Failed to create project on backend: $e');
-      return false;
-    }
+    await _api.post('/api/projects', {
+      'title': title,
+      'type': type,
+      'description': description,
+      'authorName': authorName,
+      'schoolName': '우리 학교',
+      'deadline': deadline,
+      'location': location,
+      'techStack': techStack,
+    });
+    return true;
   }
 }

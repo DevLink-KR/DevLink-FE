@@ -28,7 +28,7 @@ class ProjectDetailScreen extends StatelessWidget {
             style: const TextStyle(fontSize: 16, height: 1.6),
           ),
           const SizedBox(height: 24),
-          Text('활동 장소  ${post.location}'),
+          Text(post.location.isEmpty ? '활동 장소 미지정' : '활동 장소  ${post.location}'),
           const SizedBox(height: 16),
           Wrap(
             spacing: 8,

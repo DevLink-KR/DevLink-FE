@@ -1,0 +1,105 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
+
+class ApiException implements Exception {
+  const ApiException(this.message, {this.statusCode});
+  final String message;
+  final int? statusCode;
+  @override
+  String toString() => message;
+}
+
+class ApiClient {
+  ApiClient({
+    this.client,
+    Future<String?> Function()? tokenProvider,
+    String? baseUrl,
+  }) : _tokenProvider = tokenProvider ?? _firebaseToken,
+       _baseUrl = baseUrl ?? defaultBaseUrl;
+
+  final http.Client? client;
+  final Future<String?> Function() _tokenProvider;
+  final String _baseUrl;
+
+  static String get defaultBaseUrl {
+    const configured = String.fromEnvironment('API_BASE_URL');
+    if (configured.isNotEmpty) return configured;
+    return !kIsWeb && defaultTargetPlatform == TargetPlatform.android
+        ? 'http://10.0.2.2:8080'
+        : 'http://localhost:8080';
+  }
+
+  static Future<String?> _firebaseToken() =>
+      FirebaseAuth.instance.currentUser?.getIdToken() ?? Future.value();
+
+  Future<dynamic> get(String path) => _request('GET', path);
+
+  Future<dynamic> post(
+    String path,
+    Map<String, dynamic> body, {
+    bool authenticated = true,
+  }) => _request('POST', path, body: body, authenticated: authenticated);
+
+  Future<dynamic> _request(
+    String method,
+    String path, {
+    Map<String, dynamic>? body,
+    bool authenticated = true,
+  }) async {
+    final base = Uri.parse(_baseUrl);
+    if (!base.hasAuthority ||
+        !['http', 'https'].contains(base.scheme) ||
+        base.hasQuery ||
+        base.hasFragment) {
+      throw const ApiException('API_BASE_URL에 올바른 서버 주소를 설정해 주세요.');
+    }
+    final url = Uri.parse('${_baseUrl.replaceFirst(RegExp(r'/+$'), '')}$path');
+    final headers = {
+      'Accept': 'application/json',
+      if (body != null) 'Content-Type': 'application/json',
+    };
+    if (authenticated) {
+      final token = await _tokenProvider();
+      if (token == null || token.isEmpty) {
+        throw const ApiException('로그인이 필요해요.', statusCode: 401);
+      }
+      headers['Authorization'] = 'Bearer $token';
+    }
+    final requestClient = client ?? http.Client();
+    try {
+      final response =
+          await (method == 'GET'
+                  ? requestClient.get(url, headers: headers)
+                  : requestClient.post(
+                      url,
+                      headers: headers,
+                      body: jsonEncode(body),
+                    ))
+              .timeout(const Duration(seconds: 10));
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        final message = switch (response.statusCode) {
+          401 => '로그인이 만료됐어요. 다시 로그인해 주세요.',
+          403 => '이 작업을 수행할 권한이 없어요.',
+          404 => '서버에서 요청한 API를 찾지 못했어요.',
+          409 => '이미 처리된 요청이에요.',
+          _ => '서버 요청에 실패했어요. 잠시 후 다시 시도해 주세요.',
+        };
+        throw ApiException(message, statusCode: response.statusCode);
+      }
+      if (response.bodyBytes.isEmpty) return null;
+      return jsonDecode(utf8.decode(response.bodyBytes));
+    } on TimeoutException {
+      throw const ApiException('서버 응답이 늦어요. 다시 시도해 주세요.');
+    } on http.ClientException {
+      throw const ApiException('서버에 연결하지 못했어요. 서버 주소와 연결 상태를 확인해 주세요.');
+    } on FormatException {
+      throw const ApiException('서버 응답 형식을 확인해 주세요.');
+    } finally {
+      if (client == null) requestClient.close();
+    }
+  }
+}

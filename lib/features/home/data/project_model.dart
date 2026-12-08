@@ -1,7 +1,8 @@
 enum ProjectType {
   club('동아리'),
   competition('교내 대회'),
-  course('전공 프로젝트');
+  course('전공 프로젝트'),
+  other('프로젝트');
 
   final String label;
   const ProjectType(this.label);
@@ -10,17 +11,19 @@ enum ProjectType {
 class ProjectRole {
   final String roleName;
   final int requiredCount;
-  final int currentCount;
+  final int? currentCount;
 
   const ProjectRole({
     required this.roleName,
     required this.requiredCount,
-    this.currentCount = 0,
+    this.currentCount,
   });
 
-  bool get isFilled => currentCount >= requiredCount;
+  bool get isFilled => currentCount != null && currentCount! >= requiredCount;
 
-  String get countLabel => '$currentCount/$requiredCount명';
+  String get countLabel => currentCount == null
+      ? '모집 $requiredCount명'
+      : '$currentCount/$requiredCount명';
 }
 
 class ProjectPost {
@@ -30,8 +33,8 @@ class ProjectPost {
   final String description;
   final String authorName;
   final String schoolName;
-  final DateTime createdAt;
-  final DateTime deadline;
+  final DateTime? createdAt;
+  final DateTime? deadline;
   final String location;
   final List<ProjectRole> roles;
   final List<String> techStack;
@@ -55,14 +58,16 @@ class ProjectPost {
   bool get isOpen {
     if (isClosed) return false;
     final now = DateTime.now();
-    return deadline.isAfter(DateTime(now.year, now.month, now.day));
+    return deadline == null ||
+        !deadline!.isBefore(DateTime(now.year, now.month, now.day));
   }
 
   String get dDayText {
     if (isClosed) return '모집 마감';
+    if (deadline == null) return '마감일 미지정';
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
-    final target = DateTime(deadline.year, deadline.month, deadline.day);
+    final target = DateTime(deadline!.year, deadline!.month, deadline!.day);
     final diff = target.difference(today).inDays;
 
     if (diff < 0) return '모집 마감';
