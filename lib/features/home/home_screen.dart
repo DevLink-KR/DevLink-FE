@@ -148,9 +148,9 @@ class _HomeScreenState extends State<HomeScreen> {
         MediaQuery.sizeOf(context).width < 400 || scaler.scale(22) > 28;
     return Scaffold(
       backgroundColor: Colors.white,
-      appBar: _currentIndex == 3
+      appBar: _currentIndex == 3 || _currentIndex == 2
           ? AppBar(
-              title: const Text('프로필'),
+              title: Text(_currentIndex == 3 ? '프로필' : '매칭'),
               centerTitle: true,
               automaticallyImplyLeading: false,
               backgroundColor: Colors.white,
@@ -211,7 +211,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     ? _buildHomeTab(context, explore: true)
                     : const SizedBox.shrink(),
                 _currentIndex == 2
-                    ? const ApplicationsScreen()
+                    ? const ApplicationsScreen(embedded: true)
                     : const SizedBox.shrink(),
                 _currentIndex == 3
                     ? ProfileScreen(

@@ -92,9 +92,17 @@ class ProfileScreen extends StatelessWidget {
         const SizedBox(height: 19),
         const _SectionTitle('내 활동'),
         const SizedBox(height: 8),
-        const _ProfileMenu(title: '내 모집 글', subtitle: '받은 지원 확인 · API 연결 준비 중'),
+        _ProfileMenu(
+          title: '내 모집 글',
+          subtitle: '받은 지원 확인',
+          onTap: () =>
+              Navigator.of(context).pushNamed('/applications/received'),
+        ),
         const SizedBox(height: 8),
-        const _ProfileMenu(title: '보낸 지원 확인', subtitle: 'API 연결 준비 중'),
+        _ProfileMenu(
+          title: '보낸 지원 확인',
+          onTap: () => Navigator.of(context).pushNamed('/applications'),
+        ),
         const SizedBox(height: 19),
         const _SectionTitle('계정'),
         const SizedBox(height: 8),

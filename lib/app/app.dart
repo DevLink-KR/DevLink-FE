@@ -57,6 +57,10 @@ class DevLinkApp extends StatelessWidget {
           (_) => const ProjectApplyScreen(),
           const ProjectApplyScreen(),
         ),
+        '/applications/received': (_) => guarded(
+          (_) => const ApplicationsScreen(initialReceived: true),
+          const ApplicationsScreen(initialReceived: true),
+        ),
         '/applications': (_) => guarded(
           (_) => const ApplicationsScreen(),
           const ApplicationsScreen(),
