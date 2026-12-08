@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../data/project_model.dart';
+import '../../../../core/models/backend_models.dart';
 
 class HomeFilterBar extends StatelessWidget {
   const HomeFilterBar({
@@ -73,7 +74,10 @@ class HomeFilterBar extends StatelessWidget {
           scrollDirection: Axis.horizontal,
           child: Row(
             children: [
-              for (final role in ['전체', '개발', '디자인', '기획', '기타'])
+              for (final role in [
+                '전체',
+                ...BackendRole.values.map((role) => role.label),
+              ])
                 Padding(
                   padding: const EdgeInsets.only(right: 7),
                   child: ChoiceChip(

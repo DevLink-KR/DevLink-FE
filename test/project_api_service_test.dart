@@ -7,68 +7,69 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
 void main() {
-  test('프로젝트 엔티티 응답에 토큰을 전송하고 없는 날짜를 생성하지 않는다', () async {
-    final client = MockClient((request) async {
-      expect(request.url.toString(), 'https://devlink.example/api/projects');
-      expect(request.headers['Authorization'], 'Bearer test-firebase-token');
-      return http.Response(
-        jsonEncode([
-          {
-            'id': 1,
-            'title': 'Test project',
-            'category': 'course',
-            'status': 'RECRUITING',
-            'owner': {'id': 2, 'username': 'Test owner'},
-            'positions': [
-              {'role': 'MOBILE', 'capacity': 2},
-            ],
-            'skills': [
+  test('페이지 응답, 기술 ID와 승인 인원을 백엔드 DTO대로 읽는다', () async {
+    final api = ApiClient(
+      baseUrl: 'https://devlink.example',
+      tokenProvider: () async => 'test-firebase-token',
+      client: MockClient((request) async {
+        expect(request.url.queryParameters['size'], '100');
+        expect(request.headers['Authorization'], 'Bearer test-firebase-token');
+        final page = int.parse(request.url.queryParameters['page']!);
+        return http.Response(
+          jsonEncode({
+            'totalPages': 2,
+            'content': [
               {
-                'skill': {'name': 'Dart'},
+                'id': page + 1,
+                'ownerId': 2,
+                'title': 'Project',
+                'description': 'Description',
+                'category': 'course',
+                'status': page == 0 ? 'OPEN' : 'CLOSED',
+                'positions': [
+                  {'id': 3, 'role': 'MOBILE', 'capacity': 2, 'accepted': 1},
+                ],
+                'skills': [
+                  {'id': 4, 'name': 'Dart'},
+                ],
               },
             ],
-          },
-        ]),
-        200,
-      );
-    });
-    final api = ApiClient(
-      client: client,
-      baseUrl: 'https://devlink.example/',
-      tokenProvider: () async => 'test-firebase-token',
+          }),
+          200,
+        );
+      }),
     );
     final posts = await ProjectApiService(api: api).fetchProjects();
-    expect(posts.single.authorName, 'Test owner');
-    expect(posts.single.createdAt, isNull);
-    expect(posts.single.deadline, isNull);
-    expect(posts.single.dDayText, '마감일 미지정');
-    expect(posts.single.roles.single.roleName, '앱 개발');
-    expect(posts.single.roles.single.countLabel, '모집 2명');
-    expect(posts.single.techStack, ['Dart']);
+    expect(posts.length, 2);
+    expect(posts.first.ownerId, '2');
+    expect(posts.first.authorName, isEmpty);
+    expect(posts.first.createdAt, isNull);
+    expect(posts.first.deadline, isNull);
+    expect(posts.first.roles.single.countLabel, '1/2명');
+    expect(posts.first.skills.single.id, 4);
+    expect(posts.first.techStack, ['Dart']);
+    expect(posts.last.isClosed, true);
   });
 
-  test('기존 목록 응답의 기술 문자열과 마감 상태도 지원한다', () async {
+  test('잘못된 모집 필드는 형식 오류를 반환한다', () async {
     final api = ApiClient(
       tokenProvider: () async => 'test',
       client: MockClient(
         (_) async => http.Response(
-          jsonEncode([
-            {
-              'id': 3,
-              'title': 'Legacy',
-              'type': 'club',
-              'techStack': 'Dart, Flutter',
-              'deadline': '2020-01-01',
-            },
-          ]),
+          jsonEncode({
+            'totalPages': 1,
+            'content': [
+              {'id': 1},
+            ],
+          }),
           200,
         ),
       ),
     );
-    final post = (await ProjectApiService(api: api).fetchProjects()).single;
-    expect(post.techStack, ['Dart', 'Flutter']);
-    expect(post.isOpen, false);
-    expect(post.dDayText, '모집 마감');
+    await expectLater(
+      ProjectApiService(api: api).fetchProjects(),
+      throwsA(isA<ApiException>()),
+    );
   });
 
   test('로그인하지 않은 요청과 서버 인증 실패를 성공으로 처리하지 않는다', () async {
@@ -100,17 +101,23 @@ void main() {
         return http.Response('{}', 201);
       }),
     );
-    expect(
-      await ProjectApiService(api: api).createProject(
-        title: 'Test',
-        type: 'club',
-        description: 'Test',
-        authorName: 'Test',
-        deadline: '2027-01-01',
-        location: '',
-        techStack: '',
+    expect(await api.post('/api/projects', {'title': 'Test'}), isEmpty);
+  });
+
+  test('목록 대신 객체가 오면 응답 형식 오류를 반환한다', () async {
+    final api = ApiClient(
+      tokenProvider: () async => 'test',
+      client: MockClient((_) async => http.Response('{}', 200)),
+    );
+    await expectLater(
+      ProjectApiService(api: api).fetchProjects(),
+      throwsA(
+        isA<ApiException>().having(
+          (error) => error.message,
+          'message',
+          '프로젝트 목록 응답 형식을 확인해 주세요.',
+        ),
       ),
-      true,
     );
   });
 }

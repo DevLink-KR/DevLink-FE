@@ -44,6 +44,12 @@ class ApiClient {
     bool authenticated = true,
   }) => _request('POST', path, body: body, authenticated: authenticated);
 
+  Future<dynamic> put(String path, Map<String, dynamic> body) =>
+      _request('PUT', path, body: body);
+
+  Future<dynamic> patch(String path, Map<String, dynamic> body) =>
+      _request('PATCH', path, body: body);
+
   Future<dynamic> _request(
     String method,
     String path, {
@@ -71,15 +77,11 @@ class ApiClient {
     }
     final requestClient = client ?? http.Client();
     try {
-      final response =
-          await (method == 'GET'
-                  ? requestClient.get(url, headers: headers)
-                  : requestClient.post(
-                      url,
-                      headers: headers,
-                      body: jsonEncode(body),
-                    ))
-              .timeout(const Duration(seconds: 10));
+      final request = http.Request(method, url)..headers.addAll(headers);
+      if (body != null) request.body = jsonEncode(body);
+      final response = await http.Response.fromStream(
+        await requestClient.send(request).timeout(const Duration(seconds: 10)),
+      ).timeout(const Duration(seconds: 10));
       if (response.statusCode < 200 || response.statusCode >= 300) {
         final message = switch (response.statusCode) {
           401 => '로그인이 만료됐어요. 다시 로그인해 주세요.',

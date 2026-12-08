@@ -5,16 +5,24 @@ import 'package:flutter_svg/flutter_svg.dart';
 import '../../../app/app_theme.dart';
 import '../../auth/data/auth_service.dart';
 import 'change_password_screen.dart';
+import '../data/profile_draft.dart';
 
 class ProfileScreen extends StatelessWidget {
-  const ProfileScreen({super.key, this.user, this.auth, this.onSignOut});
+  const ProfileScreen({
+    super.key,
+    this.user,
+    this.auth,
+    this.onSignOut,
+    this.profile,
+  });
+  final UserProfile? profile;
   final User? user;
   final AuthService? auth;
   final VoidCallback? onSignOut;
 
   @override
   Widget build(BuildContext context) {
-    final name = user?.displayName?.trim();
+    final name = profile?.name ?? user?.displayName?.trim();
     final displayName = name == null || name.isEmpty ? '이름 미등록' : name;
     final passwordAccount =
         user?.providerData.any(
@@ -59,7 +67,7 @@ class ProfileScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 5),
                   Text(
-                    user?.email ?? '로그인 정보가 없어요.',
+                    profile?.email ?? user?.email ?? '로그인 정보가 없어요.',
                     style: const TextStyle(
                       fontSize: 13,
                       height: 1.5,
@@ -71,20 +79,44 @@ class ProfileScreen extends StatelessWidget {
             ),
           ],
         ),
+        const SizedBox(height: 16),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: OutlinedButton(
+            onPressed: () async {
+              await Navigator.of(context).pushNamed('/profile/edit');
+              if (context.mounted && profile != null) {
+                Navigator.of(context)
+                    .pushNamedAndRemoveUntil('/projects', (_) => false);
+              }
+            },
+            child: const Text('프로필 수정'),
+          ),
+        ),
         const SizedBox(height: 19),
         const Divider(height: 1, color: Color(0xFFE7E6E9)),
         const SizedBox(height: 19),
-        const _SectionTitle('소개'),
+        const _SectionTitle('관심 분야'),
         const SizedBox(height: 6),
-        const Text(
-          '소개 정보는 프로필 API 연결 후 표시돼요.',
+        Text(
+          profile == null
+              ? '프로필 정보를 불러오지 못했어요.'
+              : profile!.profile.interest.isEmpty
+              ? '등록한 관심 분야가 없어요.'
+              : profile!.profile.interest,
           style: TextStyle(fontSize: 14, height: 1.6, color: Color(0xFF646367)),
         ),
         const SizedBox(height: 19),
         const _SectionTitle('관심 역할·기술'),
         const SizedBox(height: 8),
-        const Text(
-          '프로필 서버 연결 대기 중',
+        Text(
+          profile == null
+              ? '등록된 역할·기술이 없어요.'
+              : [
+                  if (profile!.profile.desiredRole != null)
+                    profile!.profile.desiredRole!.label,
+                  ...profile!.profile.skills.map((skill) => skill.name),
+                ].join(' · '),
           style: TextStyle(fontSize: 14, height: 1.6, color: Color(0xFF646367)),
         ),
         const SizedBox(height: 19),
@@ -94,9 +126,8 @@ class ProfileScreen extends StatelessWidget {
         const SizedBox(height: 8),
         _ProfileMenu(
           title: '내 모집 글',
-          subtitle: '받은 지원 확인',
-          onTap: () =>
-              Navigator.of(context).pushNamed('/applications/received'),
+          subtitle: '모집 글 수정·마감, 받은 지원 확인',
+          onTap: () => Navigator.of(context).pushNamed('/projects/mine'),
         ),
         const SizedBox(height: 8),
         _ProfileMenu(

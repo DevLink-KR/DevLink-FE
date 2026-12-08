@@ -5,9 +5,18 @@ import '../../../app/app_theme.dart';
 import '../../../core/network/api_client.dart';
 import '../../home/data/project_model.dart';
 import '../data/project_draft.dart';
+import '../../../core/models/backend_models.dart';
+import '../../../core/widgets/skill_picker.dart';
 
 class ProjectCreateScreen extends StatefulWidget {
-  const ProjectCreateScreen({super.key, this.onSubmit});
+  const ProjectCreateScreen({
+    super.key,
+    this.onSubmit,
+    this.initialProject,
+    this.loadSkills,
+  });
+  final Future<List<Skill>> Function()? loadSkills;
+  final ProjectPost? initialProject;
   final Future<void> Function(ProjectDraft draft)? onSubmit;
   @override
   State<ProjectCreateScreen> createState() => _ProjectCreateScreenState();
@@ -16,37 +25,40 @@ class ProjectCreateScreen extends StatefulWidget {
 class _ProjectCreateScreenState extends State<ProjectCreateScreen> {
   final _form = GlobalKey<FormState>();
   final _title = TextEditingController();
-  final _location = TextEditingController();
   final _description = TextEditingController();
   final Set<String> _roles = {};
   ProjectType? _type;
-  DateTime? _deadline;
+  final Map<String, int> _capacities = {};
+  List<Skill> _skills = [];
   bool _saving = false;
   bool _validateRoles = false;
   String? _error;
 
+  bool get _editing => widget.initialProject != null;
+
+  @override
+  void initState() {
+    super.initState();
+    final post = widget.initialProject;
+    if (post != null) {
+      _title.text = post.title;
+      _description.text = post.description;
+      _type = post.type;
+      _skills = [...post.skills];
+      for (final role in post.roles) {
+        if (role.backendRole != null) {
+          _roles.add(role.backendRole!.code);
+          _capacities[role.backendRole!.code] = role.requiredCount;
+        }
+      }
+    }
+  }
+
   @override
   void dispose() {
     _title.dispose();
-    _location.dispose();
     _description.dispose();
     super.dispose();
-  }
-
-  Future<void> _pickDeadline(FormFieldState<DateTime> field) async {
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final selected = await showDatePicker(
-      context: context,
-      initialDate: _deadline == null || _deadline!.isBefore(today)
-          ? today
-          : _deadline,
-      firstDate: today,
-      lastDate: DateTime(today.year + 2, today.month, today.day),
-    );
-    if (!mounted || selected == null) return;
-    setState(() => _deadline = selected);
-    field.didChange(selected);
   }
 
   Future<void> _submit() async {
@@ -56,13 +68,19 @@ class _ProjectCreateScreenState extends State<ProjectCreateScreen> {
       _error = null;
     });
     if (!_form.currentState!.validate() || _roles.isEmpty) return;
-    if (_deadline!.isBefore(DateUtils.dateOnly(DateTime.now()))) {
-      setState(() => _error = '마감일을 오늘 이후로 선택해 주세요.');
+    if (_type == null ||
+        _title.text.trim().isEmpty ||
+        _description.text.trim().isEmpty) {
+      setState(() => _error = '필수 항목을 모두 입력해 주세요.');
       return;
     }
     final submit = widget.onSubmit;
     if (submit == null) {
-      setState(() => _error = '모집 글 등록 API가 아직 연결되지 않았어요. 입력한 내용은 유지돼요.');
+      setState(
+        () => _error = _editing
+            ? '모집 글 수정 API가 아직 연결되지 않았어요. 입력한 내용은 유지돼요.'
+            : '모집 글 등록 API가 아직 연결되지 않았어요. 입력한 내용은 유지돼요.',
+      );
       return;
     }
     FocusScope.of(context).unfocus();
@@ -71,16 +89,24 @@ class _ProjectCreateScreenState extends State<ProjectCreateScreen> {
       await submit(
         ProjectDraft(
           title: _title.text.trim(),
-          type: _type!,
-          deadline: _deadline!,
-          roles: Set.unmodifiable(_roles),
-          location: _location.text.trim(),
+          category: _editing && _type == widget.initialProject?.type
+              ? widget.initialProject!.category ?? _type!.name
+              : _type!.name,
+          positions: [
+            for (final role in _roles)
+              PositionDraft(
+                role: BackendRole.fromCode(role),
+                capacity: _capacities[role] ?? 1,
+              ),
+          ],
+          skillIds: _skills.map((skill) => skill.id).toList(),
           description: _description.text.trim(),
         ),
       );
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('모집 글을 등록했어요.')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(_editing ? '모집 글을 수정했어요.' : '모집 글을 등록했어요.')),
+      );
       Navigator.of(context).pop(true);
     } catch (error) {
       if (mounted) {
@@ -139,7 +165,7 @@ class _ProjectCreateScreenState extends State<ProjectCreateScreen> {
     child: Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
-        title: const Text('팀원 모집'),
+        title: Text(_editing ? '모집 글 수정' : '팀원 모집'),
         centerTitle: true,
         surfaceTintColor: Colors.transparent,
         scrolledUnderElevation: 0,
@@ -164,8 +190,8 @@ class _ProjectCreateScreenState extends State<ProjectCreateScreen> {
                 keyboardDismissBehavior:
                     ScrollViewKeyboardDismissBehavior.onDrag,
                 children: [
-                  const Text(
-                    '교내 팀원을 모집해요',
+                  Text(
+                    _editing ? '모집 정보를 수정해요' : '교내 팀원을 모집해요',
                     style: TextStyle(
                       fontFamily: 'NotoSansKR',
                       fontSize: 25,
@@ -194,92 +220,39 @@ class _ProjectCreateScreenState extends State<ProjectCreateScreen> {
                       validator: _required,
                     ),
                   ),
-                  LayoutBuilder(
-                    builder: (context, constraints) {
-                      final children = [
-                        _field(
-                          '프로젝트 유형',
-                          DropdownButtonFormField<ProjectType>(
-                            key: const ValueKey('project-type'),
-                            isExpanded: true,
-                            initialValue: _type,
-                            decoration: _decoration('유형 선택'),
-                            icon: SvgPicture.asset(
-                              'assets/recruitment/down.svg',
-                              width: 15,
-                              height: 15,
-                            ),
-                            items: [
-                              for (final type in [
-                                ProjectType.club,
-                                ProjectType.competition,
-                                ProjectType.course,
-                              ])
-                                DropdownMenuItem(
-                                  value: type,
-                                  child: Text(
-                                    type.label,
-                                    style: const TextStyle(fontSize: 13),
-                                  ),
-                                ),
-                            ],
-                            onChanged: _saving
-                                ? null
-                                : (value) => setState(() => _type = value),
-                            validator: (value) =>
-                                value == null ? '유형을 선택해 주세요.' : null,
-                          ),
-                        ),
-                        _field(
-                          '모집 마감일',
-                          FormField<DateTime>(
-                            key: const ValueKey('project-deadline'),
-                            validator: (_) =>
-                                _deadline == null ? '마감일을 선택해 주세요.' : null,
-                            builder: (field) => InkWell(
-                              onTap: _saving
-                                  ? null
-                                  : () => _pickDeadline(field),
-                              borderRadius: BorderRadius.circular(12),
-                              child: InputDecorator(
-                                decoration: _decoration('날짜 선택')
-                                    .copyWith(errorText: field.errorText),
-                                child: Row(
-                                  children: [
-                                    Expanded(
-                                      child: Text(
-                                        _deadline == null
-                                            ? '날짜 선택'
-                                            : '${_deadline!.year}.${_deadline!.month.toString().padLeft(2, '0')}.${_deadline!.day.toString().padLeft(2, '0')}',
-                                        style: const TextStyle(fontSize: 13),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 8),
-                                    SvgPicture.asset(
-                                      'assets/recruitment/calendar.svg',
-                                      width: 15,
-                                      height: 15,
-                                    ),
-                                  ],
-                                ),
-                              ),
+                  _field(
+                    '프로젝트 유형',
+                    DropdownButtonFormField<ProjectType>(
+                      key: const ValueKey('project-type'),
+                      isExpanded: true,
+                      initialValue: _type,
+                      decoration: _decoration('유형 선택'),
+                      icon: SvgPicture.asset(
+                        'assets/recruitment/down.svg',
+                        width: 15,
+                        height: 15,
+                      ),
+                      items: [
+                        for (final type in [
+                          ProjectType.club,
+                          ProjectType.competition,
+                          ProjectType.course,
+                          if (_type == ProjectType.other) ProjectType.other,
+                        ])
+                          DropdownMenuItem(
+                            value: type,
+                            child: Text(
+                              type.label,
+                              style: const TextStyle(fontSize: 13),
                             ),
                           ),
-                        ),
-                      ];
-                      if (constraints.maxWidth < 340 ||
-                          MediaQuery.textScalerOf(context).scale(13) > 18) {
-                        return Column(children: children);
-                      }
-                      return Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(child: children[0]),
-                          const SizedBox(width: 12),
-                          Expanded(child: children[1]),
-                        ],
-                      );
-                    },
+                      ],
+                      onChanged: _saving
+                          ? null
+                          : (value) => setState(() => _type = value),
+                      validator: (value) =>
+                          value == null ? '유형을 선택해 주세요.' : null,
+                    ),
                   ),
                   _field(
                     '모집 역할',
@@ -290,16 +263,16 @@ class _ProjectCreateScreenState extends State<ProjectCreateScreen> {
                           spacing: 6,
                           runSpacing: 6,
                           children: [
-                            for (final role in ['개발', '디자인', '기획', '기타'])
+                            for (final role in BackendRole.values)
                               FilterChip(
-                                label: Text(role),
-                                selected: _roles.contains(role),
+                                label: Text(role.label),
+                                selected: _roles.contains(role.code),
                                 showCheckmark: false,
                                 selectedColor: devLinkInk,
                                 backgroundColor: const Color(0xFFF6F5F7),
                                 labelStyle: TextStyle(
                                   fontSize: 12,
-                                  color: _roles.contains(role)
+                                  color: _roles.contains(role.code)
                                       ? Colors.white
                                       : const Color(0xFF646367),
                                 ),
@@ -307,9 +280,13 @@ class _ProjectCreateScreenState extends State<ProjectCreateScreen> {
                                     ? null
                                     : (selected) => setState(() {
                                         if (selected) {
-                                          _roles.add(role);
+                                          _roles.add(role.code);
+                                          _capacities.putIfAbsent(
+                                            role.code,
+                                            () => 1,
+                                          );
                                         } else {
-                                          _roles.remove(role);
+                                          _roles.remove(role.code);
                                         }
                                       }),
                               ),
@@ -326,14 +303,32 @@ class _ProjectCreateScreenState extends State<ProjectCreateScreen> {
                       ],
                     ),
                   ),
+                  for (final code in _roles)
+                    _field(
+                      '${BackendRole.fromCode(code).label} 모집 인원',
+                      DropdownButtonFormField<int>(
+                        initialValue: _capacities[code] ?? 1,
+                        isExpanded: true,
+                        items: [
+                          for (var count = 1; count <= 100; count++)
+                            DropdownMenuItem(
+                              value: count,
+                              child: Text('$count명'),
+                            ),
+                        ],
+                        onChanged: _saving
+                            ? null
+                            : (value) =>
+                                  setState(() => _capacities[code] = value!),
+                      ),
+                    ),
                   _field(
-                    '활동 일정·장소',
-                    TextFormField(
-                      controller: _location,
+                    '필요 기술',
+                    SkillPicker(
+                      selected: _skills,
                       enabled: !_saving,
-                      maxLength: 200,
-                      decoration: _decoration('활동 일정과 장소를 입력해 주세요'),
-                      validator: _required,
+                      loadSkills: widget.loadSkills,
+                      onChanged: (skills) => setState(() => _skills = skills),
                     ),
                   ),
                   _field(
@@ -343,7 +338,7 @@ class _ProjectCreateScreenState extends State<ProjectCreateScreen> {
                       enabled: !_saving,
                       minLines: 3,
                       maxLines: 8,
-                      maxLength: 2000,
+                      maxLength: 10000,
                       decoration: _decoration('만들고 싶은 것과 필요한 역할을 적어 주세요.'),
                       validator: _required,
                     ),
@@ -388,7 +383,11 @@ class _ProjectCreateScreenState extends State<ProjectCreateScreen> {
                       ),
                     ),
                     child: Text(
-                      _saving ? '등록 중' : '모집 글 올리기',
+                      _saving
+                          ? '저장 중'
+                          : _editing
+                          ? '수정 내용 저장'
+                          : '모집 글 올리기',
                       style: const TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w700,

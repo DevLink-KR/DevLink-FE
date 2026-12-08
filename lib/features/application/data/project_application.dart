@@ -11,10 +11,9 @@ class ApplicationDraft {
     required this.projectId,
     required this.positionId,
     required this.roleName,
-    required this.message,
   });
   final String projectId;
   final String positionId;
   final String roleName;
-  final String message;
+  Map<String, dynamic> toJson() => {'positionId': int.parse(positionId)};
 }

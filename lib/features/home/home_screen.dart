@@ -5,6 +5,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import '../../app/app_theme.dart';
 import '../../core/network/api_client.dart';
 import '../application/applications_screen.dart';
+import '../application/data/application_api_service.dart';
 import '../profile/ui/profile_screen.dart';
 import '../auth/data/auth_service.dart';
 import '../auth/ui/auth_widgets.dart';
@@ -13,6 +14,8 @@ import 'data/project_api_service.dart';
 import 'data/project_model.dart';
 import 'ui/widgets/home_filter_bar.dart';
 import 'ui/widgets/project_card.dart';
+import '../profile/data/profile_api_service.dart';
+import '../profile/data/profile_draft.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({
@@ -21,8 +24,10 @@ class HomeScreen extends StatefulWidget {
     this.auth,
     this.onSignOut,
     this.loadProjects,
+    this.profile,
   });
 
+  final UserProfile? profile;
   final Future<List<ProjectPost>> Function()? loadProjects;
   final User? user;
   final AuthService? auth;
@@ -34,6 +39,7 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   int _currentIndex = 0;
+  final _applications = ApplicationApiService();
   final ProjectApiService _projectApi = ProjectApiService();
   List<ProjectPost> _allPosts = [];
   bool _isLoading = true;
@@ -91,30 +97,9 @@ class _HomeScreenState extends State<HomeScreen> {
       if (_selectedType != null && post.type != _selectedType) {
         return false;
       }
-      // 2. 역할 필터
-      if (_selectedRole != null && _selectedRole!.isNotEmpty) {
-        final matchesRole = post.roles.any((r) {
-          final name = r.roleName.toLowerCase();
-          final keywords = switch (_selectedRole) {
-            '개발' => [
-              '개발',
-              'flutter',
-              'dart',
-              'spring',
-              'react',
-              'kotlin',
-              'frontend',
-              'backend',
-              '프론트',
-              '백엔드',
-            ],
-            '디자인' => ['디자인', '디자이너', 'design', 'ui', 'ux'],
-            '기획' => ['기획', 'pm', 'planning'],
-            _ => ['기타'],
-          };
-          return keywords.any(name.contains);
-        });
-        if (!matchesRole) return false;
+      if (_selectedRole != null &&
+          !post.roles.any((role) => role.roleName == _selectedRole)) {
+        return false;
       }
       // 3. 검색어 필터 (제목, 소개, 필요 기술, 역할)
       if (_searchQuery.isNotEmpty) {
@@ -211,10 +196,19 @@ class _HomeScreenState extends State<HomeScreen> {
                     ? _buildHomeTab(context, explore: true)
                     : const SizedBox.shrink(),
                 _currentIndex == 2
-                    ? const ApplicationsScreen(embedded: true)
+                    ? ApplicationsScreen(
+                        embedded: true,
+                        loadApplications: widget.user == null
+                            ? null
+                            : _applications.load,
+                        onDecision: widget.user == null
+                            ? null
+                            : _applications.decide,
+                      )
                     : const SizedBox.shrink(),
                 _currentIndex == 3
                     ? ProfileScreen(
+                        profile: widget.profile,
                         user: widget.user,
                         auth: widget.auth,
                         onSignOut: widget.onSignOut,
@@ -540,6 +534,13 @@ class AccountHome extends StatefulWidget {
 
 class _AccountHomeState extends State<AccountHome> {
   bool _signingOut = false;
+  late Future<UserProfile> _profile;
+
+  @override
+  void initState() {
+    super.initState();
+    _profile = ProfileApiService().sync();
+  }
 
   Future<void> _signOut() async {
     if (_signingOut) return;
@@ -561,10 +562,50 @@ class _AccountHomeState extends State<AccountHome> {
 
   @override
   Widget build(BuildContext context) {
-    return HomeScreen(
-      user: widget.user,
-      auth: widget.auth,
-      onSignOut: _signingOut ? null : _signOut,
+    return FutureBuilder<UserProfile>(
+      future: _profile,
+      builder: (context, snapshot) {
+        if (snapshot.hasData) {
+          return HomeScreen(
+            user: widget.user,
+            auth: widget.auth,
+            profile: snapshot.data,
+            onSignOut: _signingOut ? null : _signOut,
+          );
+        }
+        return Scaffold(
+          body: SafeArea(
+            child: Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: snapshot.hasError
+                    ? Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            snapshot.error is ApiException
+                                ? (snapshot.error as ApiException).message
+                                : '회원 정보를 연결하지 못했어요.',
+                            textAlign: TextAlign.center,
+                          ),
+                          TextButton(
+                            onPressed: () => setState(
+                              () => _profile = ProfileApiService().sync(),
+                            ),
+                            child: const Text('다시 시도'),
+                          ),
+                          TextButton(
+                            onPressed: _signingOut ? null : _signOut,
+                            child: const Text('로그아웃'),
+                          ),
+                        ],
+                      )
+                    : const CircularProgressIndicator(),
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 }

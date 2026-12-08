@@ -1,3 +1,5 @@
+import '../../../core/models/backend_models.dart';
+
 enum ProjectType {
   club('동아리'),
   competition('교내 대회'),
@@ -10,6 +12,7 @@ enum ProjectType {
 
 class ProjectRole {
   final String? id;
+  final BackendRole? backendRole;
   final String? description;
   final String roleName;
   final int requiredCount;
@@ -17,6 +20,7 @@ class ProjectRole {
 
   const ProjectRole({
     this.id,
+    this.backendRole,
     this.description,
     required this.roleName,
     required this.requiredCount,
@@ -34,6 +38,9 @@ class ProjectRole {
 
 class ProjectPost {
   final String id;
+  final String? ownerId;
+  final String? category;
+  final List<Skill> skills;
   final String title;
   final ProjectType type;
   final String description;
@@ -49,6 +56,9 @@ class ProjectPost {
 
   const ProjectPost({
     required this.id,
+    this.ownerId,
+    this.category,
+    this.skills = const [],
     required this.title,
     required this.type,
     required this.description,
@@ -62,6 +72,25 @@ class ProjectPost {
     required this.techStack,
     this.isClosed = false,
   });
+
+  ProjectPost copyWith({bool? isClosed}) => ProjectPost(
+    id: id,
+    ownerId: ownerId,
+    category: category,
+    skills: skills,
+    title: title,
+    type: type,
+    description: description,
+    authorName: authorName,
+    schoolName: schoolName,
+    createdAt: createdAt,
+    deadline: deadline,
+    location: location,
+    schedule: schedule,
+    roles: roles,
+    techStack: techStack,
+    isClosed: isClosed ?? this.isClosed,
+  );
 
   bool get isOpen {
     if (isClosed) return false;

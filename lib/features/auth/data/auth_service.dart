@@ -2,25 +2,17 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart' as fb;
 import 'package:google_sign_in/google_sign_in.dart';
 
-import 'api_auth_service.dart';
-
 class AuthService {
   AuthService(this._auth, this._firestore);
 
   final fb.FirebaseAuth? _auth;
   final FirebaseFirestore? _firestore;
   final _google = GoogleSignIn.instance;
-  final ApiAuthService apiAuth = ApiAuthService();
   Future<void>? _googleInitialization;
-
-  static Map<String, dynamic>? _backendUserSession;
-  static Map<String, dynamic>? get backendUserSession => _backendUserSession;
 
   late final Stream<fb.User?> users =
       _auth?.userChanges() ?? const Stream.empty();
   fb.User? get currentUser => _auth?.currentUser;
-
-  bool get isBackendLoggedIn => _backendUserSession != null;
 
   fb.FirebaseAuth get firebase =>
       _auth ?? (throw StateError('Firebase 초기화 실패'));
@@ -85,7 +77,6 @@ class AuthService {
   }
 
   Future<void> signOut() async {
-    _backendUserSession = null;
     final usedGoogle =
         currentUser?.providerData.any(
           (provider) =>

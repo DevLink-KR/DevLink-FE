@@ -16,7 +16,6 @@ class ProjectApplyScreen extends StatefulWidget {
 
 class _ProjectApplyScreenState extends State<ProjectApplyScreen> {
   final _form = GlobalKey<FormState>();
-  final _message = TextEditingController();
   ProjectApplicationArguments? _arguments;
   ProjectRole? _selectedRole;
   bool _sending = false;
@@ -40,18 +39,8 @@ class _ProjectApplyScreenState extends State<ProjectApplyScreen> {
     }
   }
 
-  @override
-  void dispose() {
-    _message.dispose();
-    super.dispose();
-  }
-
   Future<void> _submit() async {
     if (_sending || _arguments == null || !_form.currentState!.validate()) {
-      return;
-    }
-    if (_message.text.trim().isEmpty) {
-      setState(() => _error = '지원 메시지를 입력해 주세요.');
       return;
     }
     final post = _arguments!.project;
@@ -80,7 +69,6 @@ class _ProjectApplyScreenState extends State<ProjectApplyScreen> {
           projectId: post.id,
           positionId: role.id!,
           roleName: role.roleName,
-          message: _message.text.trim(),
         ),
       );
       if (!mounted) return;
@@ -262,51 +250,6 @@ class _ProjectApplyScreenState extends State<ProjectApplyScreen> {
                                   ),
                               ],
                             ),
-                          ),
-                          const SizedBox(height: 20),
-                          const Text(
-                            '지원 메시지',
-                            style: TextStyle(
-                              fontSize: 14,
-                              height: 1.5,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          TextFormField(
-                            controller: _message,
-                            enabled: !_sending && post.isOpen,
-                            minLines: 4,
-                            maxLines: 10,
-                            maxLength: 2000,
-                            style: const TextStyle(fontSize: 14, height: 1.6),
-                            decoration: InputDecoration(
-                              hintText: '관심을 가진 이유나 함께해 본 경험을 적어 주세요.',
-                              hintStyle: const TextStyle(
-                                fontSize: 14,
-                                color: Color(0xFF737277),
-                              ),
-                              contentPadding: const EdgeInsets.symmetric(
-                                horizontal: 14,
-                                vertical: 12,
-                              ),
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(12),
-                                borderSide: const BorderSide(
-                                  color: Color(0xFFDDDCE1),
-                                ),
-                              ),
-                              enabledBorder: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(12),
-                                borderSide: const BorderSide(
-                                  color: Color(0xFFDDDCE1),
-                                ),
-                              ),
-                            ),
-                            validator: (value) =>
-                                value == null || value.trim().isEmpty
-                                ? '지원 메시지를 입력해 주세요.'
-                                : null,
                           ),
                           const SizedBox(height: 20),
                           if (_error != null) ...[

@@ -64,7 +64,7 @@ void main() {
     expect(find.text('테스트 프로젝트'), findsOneWidget);
   });
 
-  testWidgets('지원 메시지를 검증하고 API 미연결 시 입력을 유지한다', (tester) async {
+  testWidgets('지원 메시지 없이 역할만 선택하고 미연결 상태를 안내한다', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
         theme: devLinkTheme,
@@ -79,13 +79,8 @@ void main() {
     await tester.ensureVisible(find.text('지원 보내기'));
     await tester.tap(find.text('지원 보내기'));
     await tester.pumpAndSettle();
-    expect(find.text('지원 메시지를 입력해 주세요.'), findsOneWidget);
-    await tester.enterText(find.byType(TextFormField), '테스트 지원 메시지');
-    await tester.ensureVisible(find.text('지원 보내기'));
-    await tester.tap(find.text('지원 보내기'));
-    await tester.pumpAndSettle();
+    expect(find.byType(TextFormField), findsNothing);
     expect(find.textContaining('지원 제출 API가 아직 연결되지'), findsOneWidget);
-    expect(find.text('테스트 지원 메시지'), findsOneWidget);
     expect(find.text('지원서를 보냈어요.'), findsNothing);
   });
 
@@ -109,7 +104,6 @@ void main() {
         ),
       ),
     );
-    await tester.enterText(find.byType(TextFormField), '지원 이유');
     await tester.ensureVisible(find.text('지원 보내기'));
     await tester.tap(find.text('지원 보내기'));
     await tester.pump();
@@ -124,7 +118,7 @@ void main() {
     response.completeError(const ApiException('서버 오류'));
     await tester.pumpAndSettle();
     expect(find.text('서버 오류'), findsOneWidget);
-    expect(find.text('지원 이유'), findsOneWidget);
+    expect(received!.roleName, '앱 개발');
   });
 
   testWidgets('프로젝트 인자 없이 직접 진입해도 오류 없이 안내한다', (tester) async {
@@ -188,12 +182,7 @@ void main() {
       if (!details) {
         tester.view.viewInsets = const FakeViewPadding(bottom: 220);
         addTearDown(tester.view.resetViewInsets);
-        await tester.scrollUntilVisible(
-          find.byType(TextFormField),
-          200,
-          scrollable: find.byType(Scrollable).first,
-        );
-        await tester.ensureVisible(find.byType(TextFormField));
+        await tester.ensureVisible(find.text('지원 보내기'));
       } else {
         await tester.drag(find.byType(ListView), const Offset(0, -600));
       }

@@ -107,7 +107,10 @@ void main() {
 
   testWidgets('모집 폼은 필수 입력을 검증한다', (tester) async {
     await tester.pumpWidget(
-      MaterialApp(theme: devLinkTheme, home: const ProjectCreateScreen()),
+      MaterialApp(
+        theme: devLinkTheme,
+        home: ProjectCreateScreen(loadSkills: () async => []),
+      ),
     );
     await tester.tap(find.text('모집 글 올리기'));
     await tester.pumpAndSettle();
@@ -122,7 +125,10 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(
-      MaterialApp(theme: devLinkTheme, home: const ProjectCreateScreen()),
+      MaterialApp(
+        theme: devLinkTheme,
+        home: ProjectCreateScreen(loadSkills: () async => []),
+      ),
     );
     final fields = find.byType(TextFormField);
     await tester.enterText(fields.at(0), '테스트 프로젝트');
@@ -130,16 +136,17 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('동아리').last);
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('project-deadline')));
+    await tester.tap(find.widgetWithText(FilterChip, '앱 개발'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('OK'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilterChip, '개발'));
-    await tester.enterText(fields.at(1), '테스트 장소');
-    await tester.enterText(fields.at(2), '테스트 소개');
+    await tester.enterText(fields.at(1), '테스트 소개');
     await tester.tap(find.text('모집 글 올리기'));
     await tester.pumpAndSettle();
     expect(find.text('테스트 프로젝트'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.textContaining('등록 API가 아직 연결되지'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.textContaining('등록 API가 아직 연결되지'), findsOneWidget);
     expect(find.text('모집 글을 등록했어요.'), findsNothing);
     expect(tester.takeException(), isNull);
@@ -157,7 +164,7 @@ void main() {
               .copyWith(textScaler: const TextScaler.linear(2)),
           child: child!,
         ),
-        home: const ProjectCreateScreen(),
+        home: ProjectCreateScreen(loadSkills: () async => []),
       ),
     );
     await tester.pumpAndSettle();
