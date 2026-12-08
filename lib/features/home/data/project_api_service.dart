@@ -60,6 +60,7 @@ class ProjectApiService {
       createdAt: _date(json['createdAt']),
       deadline: _date(json['deadline']),
       location: json['location'] as String? ?? '',
+      schedule: json['schedule'] as String?,
       techStack: techStack,
       isClosed: json['status'] == 'CLOSED' || json['isClosed'] == true,
       roles: (roles as List).map((value) {
@@ -74,6 +75,8 @@ class ProjectApiService {
           _ => code,
         };
         return ProjectRole(
+          id: role['id']?.toString(),
+          description: role['description'] as String?,
           roleName: label,
           requiredCount: (role['capacity'] ?? role['requiredCount']) as int,
           currentCount: role['currentCount'] as int?,

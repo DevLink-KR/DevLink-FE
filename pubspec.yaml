@@ -68,6 +68,7 @@ flutter:
     - assets/home/
     - assets/profile/
     - assets/recruitment/
+    - assets/project/
     - assets/fonts/Inter-OFL.txt
     - assets/fonts/NotoSansKR-OFL.txt
 

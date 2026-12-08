@@ -9,17 +9,23 @@ enum ProjectType {
 }
 
 class ProjectRole {
+  final String? id;
+  final String? description;
   final String roleName;
   final int requiredCount;
   final int? currentCount;
 
   const ProjectRole({
+    this.id,
+    this.description,
     required this.roleName,
     required this.requiredCount,
     this.currentCount,
   });
 
-  bool get isFilled => currentCount != null && currentCount! >= requiredCount;
+  bool get isFilled =>
+      requiredCount <= 0 ||
+      (currentCount != null && currentCount! >= requiredCount);
 
   String get countLabel => currentCount == null
       ? '모집 $requiredCount명'
@@ -36,6 +42,7 @@ class ProjectPost {
   final DateTime? createdAt;
   final DateTime? deadline;
   final String location;
+  final String? schedule;
   final List<ProjectRole> roles;
   final List<String> techStack;
   final bool isClosed;
@@ -50,6 +57,7 @@ class ProjectPost {
     required this.createdAt,
     required this.deadline,
     required this.location,
+    this.schedule,
     required this.roles,
     required this.techStack,
     this.isClosed = false,
