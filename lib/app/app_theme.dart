@@ -36,10 +36,11 @@ final devLinkTheme = ThemeData(
   ),
   chipTheme: ChipThemeData(
     backgroundColor: const Color(0xFFF1F3F5),
-    selectedColor: devLinkInk,
-    secondarySelectedColor: devLinkInk,
+    selectedColor: const Color(0xFFD9E4C2),
+    secondarySelectedColor: const Color(0xFFD9E4C2),
+    checkmarkColor: devLinkInk,
     labelStyle: const TextStyle(fontSize: 12, color: Color(0xFF495057)),
-    secondaryLabelStyle: const TextStyle(fontSize: 12, color: Colors.white),
+    secondaryLabelStyle: const TextStyle(fontSize: 12, color: devLinkInk),
     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
     shape: RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(8),
@@ -59,7 +60,9 @@ final devLinkTheme = ThemeData(
     type: BottomNavigationBarType.fixed,
     elevation: 8,
     selectedLabelStyle: TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
-    unselectedLabelStyle: TextStyle(fontWeight: FontWeight.normal, fontSize: 12),
+    unselectedLabelStyle: TextStyle(
+      fontWeight: FontWeight.normal,
+      fontSize: 12,
+    ),
   ),
 );
-

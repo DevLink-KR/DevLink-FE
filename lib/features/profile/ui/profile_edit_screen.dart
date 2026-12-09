@@ -160,6 +160,13 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
                     ),
                   ),
                   _section(
+                    '학년 · 전공 (선택)',
+                    const Text(
+                      '입력 기능을 준비하고 있어요.',
+                      style: TextStyle(fontSize: 13, color: Color(0xFF646367)),
+                    ),
+                  ),
+                  _section(
                     '희망 역할 (1개)',
                     Wrap(
                       spacing: 8,

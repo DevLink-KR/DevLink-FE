@@ -3,8 +3,9 @@ import '../../../core/models/backend_models.dart';
 enum ProjectType {
   club('동아리'),
   competition('교내 대회'),
-  course('전공 프로젝트'),
-  other('프로젝트');
+  course('수업 프로젝트'),
+  other('자율 프로젝트'),
+  unknown('프로젝트');
 
   final String label;
   const ProjectType(this.label);

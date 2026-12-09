@@ -237,7 +237,8 @@ class _ProjectCreateScreenState extends State<ProjectCreateScreen> {
                           ProjectType.club,
                           ProjectType.competition,
                           ProjectType.course,
-                          if (_type == ProjectType.other) ProjectType.other,
+                          ProjectType.other,
+                          if (_type == ProjectType.unknown) ProjectType.unknown,
                         ])
                           DropdownMenuItem(
                             value: type,
@@ -255,6 +256,13 @@ class _ProjectCreateScreenState extends State<ProjectCreateScreen> {
                     ),
                   ),
                   _field(
+                    '대면 가능 여부 · 활동 시간',
+                    const Text(
+                      '입력 기능을 준비하고 있어요.',
+                      style: TextStyle(fontSize: 13, color: Color(0xFF646367)),
+                    ),
+                  ),
+                  _field(
                     '모집 역할',
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -268,12 +276,12 @@ class _ProjectCreateScreenState extends State<ProjectCreateScreen> {
                                 label: Text(role.label),
                                 selected: _roles.contains(role.code),
                                 showCheckmark: false,
-                                selectedColor: devLinkInk,
+                                selectedColor: const Color(0xFFD9E4C2),
                                 backgroundColor: const Color(0xFFF6F5F7),
                                 labelStyle: TextStyle(
                                   fontSize: 12,
                                   color: _roles.contains(role.code)
-                                      ? Colors.white
+                                      ? devLinkInk
                                       : const Color(0xFF646367),
                                 ),
                                 onSelected: _saving

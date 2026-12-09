@@ -51,8 +51,9 @@ class ProjectApiService {
       final type = switch (category.toLowerCase()) {
         'club' || '동아리' => ProjectType.club,
         'competition' || '교내 대회' => ProjectType.competition,
-        'course' || '전공 프로젝트' => ProjectType.course,
-        _ => ProjectType.other,
+        'course' || '전공 프로젝트' || '수업 프로젝트' => ProjectType.course,
+        'other' || '자율 프로젝트' => ProjectType.other,
+        _ => ProjectType.unknown,
       };
       final skills = (json['skills'] as List)
           .map((entry) => Skill.fromJson(entry as Map<String, dynamic>))

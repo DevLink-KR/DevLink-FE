@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../../app/app_theme.dart';
 import '../data/auth_service.dart';
@@ -130,6 +131,11 @@ class _LoginScreenState extends State<LoginScreen> {
                       )
                     : null,
               ),
+              _GitHubSignInButton(
+                onPressed: _signingIn == null
+                    ? () => showAuthMessage(context, 'GitHub 로그인은 준비 중이에요.')
+                    : null,
+              ),
               AuthFooterLink(
                 prompt: '처음이신가요?',
                 action: '회원가입',
@@ -214,6 +220,47 @@ class _GoogleSignInButton extends StatelessWidget {
           Flexible(
             child: Text(
               'Google로 계속하기',
+              textAlign: TextAlign.center,
+              style: authTextStyle(
+                14,
+                20,
+                weight: FontWeight.w500,
+                color: const Color(0xFF1F1F1F),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _GitHubSignInButton extends StatelessWidget {
+  const _GitHubSignInButton({required this.onPressed});
+
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return OutlinedButton(
+      onPressed: onPressed,
+      style: OutlinedButton.styleFrom(
+        backgroundColor: Colors.white,
+        foregroundColor: devLinkInk,
+        minimumSize: const Size.fromHeight(54),
+        padding: const EdgeInsets.fromLTRB(12, 12, 26, 12),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        side: const BorderSide(color: Colors.black, width: 0.3),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 10,
+        children: [
+          SvgPicture.asset('assets/auth/github.svg', width: 20, height: 20),
+          Flexible(
+            child: Text(
+              'GitHub로 계속하기',
               textAlign: TextAlign.center,
               style: authTextStyle(
                 14,
