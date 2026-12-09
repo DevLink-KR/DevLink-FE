@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../data/project_model.dart';
+import '../../../projects/ui/save_project_button.dart';
 
 class ProjectCard extends StatelessWidget {
   const ProjectCard({super.key, required this.post, required this.onTap});
@@ -37,6 +38,7 @@ class ProjectCard extends StatelessWidget {
                       ),
                     ),
                   ),
+                  SaveProjectButton(id: post.id),
                   Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 7,

@@ -13,6 +13,8 @@ import '../features/projects/ui/project_detail_screen.dart';
 import '../features/projects/ui/my_projects_screen.dart';
 import '../features/projects/data/recent_projects.dart';
 import '../features/projects/ui/recent_projects_screen.dart';
+import '../features/projects/ui/saved_projects_screen.dart';
+import '../features/projects/data/saved_projects.dart';
 import '../features/profile/ui/profile_edit_screen.dart';
 import '../features/profile/data/profile_draft.dart';
 import '../features/profile/data/profile_api_service.dart';
@@ -131,6 +133,13 @@ class _DevLinkAppState extends State<DevLinkApp> {
       ),
       routes: {
         '/projects': (_) => guarded(home, const HomeScreen()),
+        '/projects/saved': (_) => guarded(
+          (user) => SavedProjectsScreen(
+            key: ValueKey(user!.uid),
+            store: SavedProjects.forUser(user.uid),
+          ),
+          const Scaffold(body: Center(child: Text('로그인 후 관심 프로젝트를 볼 수 있어요.'))),
+        ),
         '/projects/detail': (_) => guarded(
           (user) => ProjectDetailScreen(
             key: ValueKey(user?.uid),

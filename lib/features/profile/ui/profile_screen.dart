@@ -179,6 +179,11 @@ class ProfileScreen extends StatelessWidget {
         const _SectionTitle('내 활동'),
         const SizedBox(height: 8),
         _ProfileMenu(
+          title: '관심 프로젝트',
+          onTap: () => Navigator.of(context).pushNamed('/projects/saved'),
+        ),
+        const SizedBox(height: 8),
+        _ProfileMenu(
           title: '내 모집 글',
           subtitle: '모집 글 수정·마감, 받은 지원 확인',
           onTap: () => Navigator.of(context).pushNamed('/projects/mine'),

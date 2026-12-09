@@ -7,6 +7,7 @@ import '../../../core/network/api_client.dart';
 import '../../../core/widgets/load_state.dart';
 import '../../application/data/project_application.dart';
 import '../../home/data/project_model.dart';
+import 'save_project_button.dart';
 
 class ProjectDetailScreen extends StatefulWidget {
   const ProjectDetailScreen({
@@ -146,6 +147,7 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
       backgroundColor: Colors.white,
       appBar: AppBar(
         title: const Text('프로젝트 상세'),
+        actions: [if (post != null) SaveProjectButton(id: post.id)],
         centerTitle: true,
         scrolledUnderElevation: 0,
         surfaceTintColor: Colors.transparent,

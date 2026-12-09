@@ -147,6 +147,63 @@ class _ProjectCreateScreenState extends State<ProjectCreateScreen> {
   String? _required(String? value) =>
       value == null || value.trim().isEmpty ? '내용을 입력해 주세요.' : null;
 
+  List<String> get _guideItems => switch (_type) {
+    ProjectType.competition => [
+      '대회명 및 주제',
+      '참가 목적',
+      '준비 기간 및 대회 일정',
+      '모집 역할 및 필요한 기술',
+      '기대하는 결과물',
+    ],
+    ProjectType.course => [
+      '수업명 및 과제 주제',
+      '프로젝트 목표',
+      '과제 제출 일정',
+      '필요한 역할 분담',
+      '필수 구현 요구사항',
+    ],
+    ProjectType.club => [
+      '동아리 및 프로젝트 소개',
+      '주요 활동 내용',
+      '활동 기간 및 일정',
+      '모집 대상 및 역할',
+      '기대하는 활동 결과',
+    ],
+    ProjectType.other => [
+      '프로젝트 소개 및 기획 배경',
+      '해결하고자 하는 문제',
+      '주요 기능 및 기술 스택',
+      '예상 개발 기간',
+      '모집 역할 및 협업 방식',
+    ],
+    _ => const [],
+  };
+
+  Future<void> _applyGuideTemplate() async {
+    final template = _guideItems.map((item) => '$item\n').join('\n');
+    if (_description.text.trim().isNotEmpty) {
+      final replace = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('작성한 내용을 바꿀까요?'),
+          content: const Text('템플릿을 적용하면 현재 작성한 소개가 대체돼요.'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('취소'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('바꾸기'),
+            ),
+          ],
+        ),
+      );
+      if (replace != true || !mounted) return;
+    }
+    _description.text = template;
+  }
+
   @override
   Widget build(BuildContext context) => PopScope(
     canPop: !_saving,
@@ -340,6 +397,31 @@ class _ProjectCreateScreenState extends State<ProjectCreateScreen> {
                       onChanged: (skills) => setState(() => _skills = skills),
                     ),
                   ),
+                  if (_guideItems.isNotEmpty)
+                    ExpansionTile(
+                      title: Text('${_type!.label} 작성 가이드'),
+                      subtitle: const Text('소개에 담으면 좋은 내용을 확인해 보세요.'),
+                      childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                      children: [
+                        for (final item in _guideItems)
+                          ListTile(
+                            dense: true,
+                            contentPadding: EdgeInsets.zero,
+                            leading: const Icon(Icons.check_circle_outline),
+                            title: Text(item),
+                          ),
+                        Text(
+                          '예시: ${_guideItems.first}을 소개하고, ${_guideItems.last}을 함께 적어 보세요.',
+                        ),
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: TextButton(
+                            onPressed: _saving ? null : _applyGuideTemplate,
+                            child: const Text('템플릿 적용'),
+                          ),
+                        ),
+                      ],
+                    ),
                   _field(
                     '프로젝트 소개',
                     TextFormField(
