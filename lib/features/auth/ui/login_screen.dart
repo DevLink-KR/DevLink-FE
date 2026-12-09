@@ -7,10 +7,18 @@ import 'auth_widgets.dart';
 import 'sign_up_screen.dart';
 
 class LoginScreen extends StatefulWidget {
-  const LoginScreen({super.key, this.auth, this.authUnavailableMessage});
+  const LoginScreen({
+    super.key,
+    this.auth,
+    this.authUnavailableMessage,
+    this.sessionExpiredMessage,
+    this.onSessionResumed,
+  });
 
   final AuthService? auth;
   final String? authUnavailableMessage;
+  final String? sessionExpiredMessage;
+  final VoidCallback? onSessionResumed;
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -58,6 +66,7 @@ class _LoginScreenState extends State<LoginScreen> {
     try {
       await action(auth);
       if (mounted) {
+        widget.onSessionResumed?.call();
         Navigator.of(context)
             .pushNamedAndRemoveUntil('/projects', (route) => false);
       }
@@ -99,6 +108,8 @@ class _LoginScreenState extends State<LoginScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: 15,
             children: [
+              if (widget.sessionExpiredMessage case final message?)
+                _SessionExpiredNotice(message: message),
               AuthTextField(
                 controller: _email,
                 label: '이메일',
@@ -160,6 +171,43 @@ class _LoginScreenState extends State<LoginScreen> {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _SessionExpiredNotice extends StatelessWidget {
+  const _SessionExpiredNotice({required this.message});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: colors.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: colors.outlineVariant),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 10,
+        children: [
+          Icon(Icons.lock_clock_outlined, color: colors.primary, size: 20),
+          Expanded(
+            child: Text(
+              message,
+              style: authTextStyle(
+                13,
+                20,
+                weight: FontWeight.w500,
+                color: colors.onSurface,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

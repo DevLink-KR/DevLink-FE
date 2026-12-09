@@ -121,20 +121,8 @@ class _ProjectCreateScreenState extends State<ProjectCreateScreen> {
     }
   }
 
-  InputDecoration _decoration(String hint, {Widget? suffix}) => InputDecoration(
-    hintText: hint,
-    hintStyle: const TextStyle(fontSize: 14, color: Color(0xFF737277)),
-    suffixIcon: suffix,
-    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
-    border: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(12),
-      borderSide: const BorderSide(color: Color(0xFFDDDCE1)),
-    ),
-    enabledBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(12),
-      borderSide: const BorderSide(color: Color(0xFFDDDCE1)),
-    ),
-  );
+  InputDecoration _decoration(String hint, {Widget? suffix}) =>
+      InputDecoration(hintText: hint, suffixIcon: suffix);
 
   Widget _field(String label, Widget child) => Padding(
     padding: const EdgeInsets.only(bottom: 14),
@@ -244,7 +232,15 @@ class _ProjectCreateScreenState extends State<ProjectCreateScreen> {
                             value: type,
                             child: Text(
                               type.label,
-                              style: const TextStyle(fontSize: 13),
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: !_saving && type == _type
+                                    ? Theme.of(context).colorScheme.primary
+                                    : null,
+                                fontWeight: type == _type
+                                    ? FontWeight.w700
+                                    : null,
+                              ),
                             ),
                           ),
                       ],
@@ -276,14 +272,7 @@ class _ProjectCreateScreenState extends State<ProjectCreateScreen> {
                                 label: Text(role.label),
                                 selected: _roles.contains(role.code),
                                 showCheckmark: false,
-                                selectedColor: const Color(0xFFD9E4C2),
                                 backgroundColor: const Color(0xFFF6F5F7),
-                                labelStyle: TextStyle(
-                                  fontSize: 12,
-                                  color: _roles.contains(role.code)
-                                      ? devLinkInk
-                                      : const Color(0xFF646367),
-                                ),
                                 onSelected: _saving
                                     ? null
                                     : (selected) => setState(() {
@@ -321,7 +310,19 @@ class _ProjectCreateScreenState extends State<ProjectCreateScreen> {
                           for (var count = 1; count <= 100; count++)
                             DropdownMenuItem(
                               value: count,
-                              child: Text('$count명'),
+                              child: Text(
+                                '$count명',
+                                style: TextStyle(
+                                  fontWeight: count == (_capacities[code] ?? 1)
+                                      ? FontWeight.w700
+                                      : null,
+                                  color:
+                                      !_saving &&
+                                          count == (_capacities[code] ?? 1)
+                                      ? Theme.of(context).colorScheme.primary
+                                      : null,
+                                ),
+                              ),
                             ),
                         ],
                         onChanged: _saving

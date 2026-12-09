@@ -13,6 +13,12 @@ class ApiException implements Exception {
   String toString() => message;
 }
 
+class UnauthorizedApiEvent {
+  const UnauthorizedApiEvent(this.userId);
+
+  final String? userId;
+}
+
 class ApiClient {
   ApiClient({
     this.client,
@@ -24,6 +30,20 @@ class ApiClient {
   final http.Client? client;
   final Future<String?> Function() _tokenProvider;
   final String _baseUrl;
+
+  static final StreamController<UnauthorizedApiEvent> _unauthorizedController =
+      StreamController<UnauthorizedApiEvent>.broadcast(sync: true);
+
+  static Stream<UnauthorizedApiEvent> get unauthorizedResponses =>
+      _unauthorizedController.stream;
+
+  static String? _currentFirebaseUserId() {
+    try {
+      return FirebaseAuth.instance.currentUser?.uid;
+    } catch (_) {
+      return null;
+    }
+  }
 
   static String get defaultBaseUrl {
     const configured = String.fromEnvironment('API_BASE_URL');
@@ -56,6 +76,7 @@ class ApiClient {
     Map<String, dynamic>? body,
     bool authenticated = true,
   }) async {
+    final requestUserId = authenticated ? _currentFirebaseUserId() : null;
     final base = Uri.parse(_baseUrl);
     if (!base.hasAuthority ||
         !['http', 'https'].contains(base.scheme) ||
@@ -84,6 +105,9 @@ class ApiClient {
       ).timeout(const Duration(seconds: 10));
       if (response.statusCode < 200 || response.statusCode >= 300) {
         final serverMessage = _errorMessage(response.bodyBytes);
+        if (response.statusCode == 401 && authenticated) {
+          _unauthorizedController.add(UnauthorizedApiEvent(requestUserId));
+        }
         final message = switch (response.statusCode) {
           401 => '로그인이 만료됐어요. 다시 로그인해 주세요.',
           403 => '이 작업을 수행할 권한이 없어요.',

@@ -86,16 +86,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
     }
   }
 
-  InputDecoration _decoration(String hint) => InputDecoration(
-    hintText: hint,
-    hintStyle: const TextStyle(fontSize: 14, color: Color(0xFF737277)),
-    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
-    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-    enabledBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(12),
-      borderSide: const BorderSide(color: Color(0xFFDDDCE1)),
-    ),
-  );
+  InputDecoration _decoration(String hint) => InputDecoration(hintText: hint);
   Widget _section(String title, Widget child) => Padding(
     padding: const EdgeInsets.only(bottom: 24),
     child: Column(
@@ -176,7 +167,6 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
                           FilterChip(
                             label: Text(role.label),
                             selected: _roles.contains(role.code),
-                            selectedColor: devLinkAccent.withAlpha(45),
                             onSelected: _saving
                                 ? null
                                 : (selected) => setState(() {

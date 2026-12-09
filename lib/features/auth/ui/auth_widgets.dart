@@ -8,7 +8,6 @@ import '../../../app/app_theme.dart';
 const _assetPath = 'assets/auth';
 const _secondaryText = Color(0xFF646367);
 const _hintText = Color(0xFF737277);
-const _inputBorder = Color(0xFFDDDCE1);
 
 TextStyle authTextStyle(
   double size,
@@ -193,11 +192,6 @@ class AuthTextField extends StatefulWidget {
 class _AuthTextFieldState extends State<AuthTextField> {
   bool _passwordVisible = false;
 
-  OutlineInputBorder _border(Color color) => OutlineInputBorder(
-    borderRadius: BorderRadius.circular(12),
-    borderSide: BorderSide(color: color),
-  );
-
   @override
   Widget build(BuildContext context) {
     final errorColor = Theme.of(context).colorScheme.error;
@@ -230,15 +224,10 @@ class _AuthTextFieldState extends State<AuthTextField> {
             cursorColor: devLinkInk,
             decoration: InputDecoration(
               isDense: true,
-              contentPadding: const EdgeInsets.fromLTRB(14, 16, 14, 16),
               hintText: widget.hint,
               hintStyle: authTextStyle(14, 20, color: _hintText),
               errorStyle: authTextStyle(12, 18, color: errorColor),
               errorMaxLines: 2,
-              enabledBorder: _border(_inputBorder),
-              focusedBorder: _border(devLinkInk),
-              errorBorder: _border(errorColor),
-              focusedErrorBorder: _border(errorColor),
               suffixIconConstraints: const BoxConstraints(
                 minWidth: 44,
                 minHeight: 44,

@@ -215,23 +215,14 @@ class _ProjectApplyScreenState extends State<ProjectApplyScreen> {
                                                   );
                                                   field.didChange(role);
                                                 },
-                                          selectedColor: devLinkInk,
                                           backgroundColor: const Color(
                                             0xFFF6F5F7,
-                                          ),
-                                          labelStyle: TextStyle(
-                                            fontSize: 12,
-                                            color:
-                                                identical(_selectedRole, role)
-                                                ? Colors.white
-                                                : const Color(0xFF646367),
                                           ),
                                           shape: RoundedRectangleBorder(
                                             borderRadius: BorderRadius.circular(
                                               7,
                                             ),
                                           ),
-                                          side: BorderSide.none,
                                         ),
                                     ],
                                   ),

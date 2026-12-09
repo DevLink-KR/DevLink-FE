@@ -29,11 +29,14 @@ void main() {
     expect(find.text('DevLink'), findsOneWidget);
     expect(find.text('우리 학교'), findsOneWidget);
 
-    // 검색 힌트 텍스트 확인
-    expect(find.text('교내 프로젝트, 기술 스택 검색'), findsOneWidget);
-
-    // 프로젝트 카드 목록 검색 확인
+    // 홈은 최신 모집 글 요약, 검색은 탐색 탭에서 제공한다.
+    expect(find.text('최근 모집 글'), findsOneWidget);
     expect(find.byType(ProjectCard), findsWidgets);
+    await tester.tap(find.text('모집 글 둘러보기').first);
+    await tester.pumpAndSettle();
+
+    // 탐색 탭에서 검색 및 필터를 사용할 수 있다.
+    expect(find.text('교내 프로젝트, 기술 스택 검색'), findsOneWidget);
     expect(find.textContaining('DevLink - 개발자 프로젝트 팀원 매칭'), findsOneWidget);
 
     // 검색어 입력 테스트

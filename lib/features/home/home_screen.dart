@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../app/app_theme.dart';
 import '../../core/network/api_client.dart';
+import '../../core/widgets/load_state.dart';
 import '../profile/ui/profile_screen.dart';
 import '../auth/data/auth_service.dart';
 import '../auth/ui/auth_widgets.dart';
@@ -24,9 +27,23 @@ class HomeScreen extends StatefulWidget {
     this.onSignOut,
     this.loadProjects,
     this.profile,
+    this.profileLoading = false,
+    this.profileError,
+    this.onProfileRetry,
+    this.initialIndex = 0,
+    this.pendingProfileName,
+    this.profileNameSaving = false,
+    this.onRetryProfileName,
   });
 
   final UserProfile? profile;
+  final bool profileLoading;
+  final String? profileError;
+  final VoidCallback? onProfileRetry;
+  final int initialIndex;
+  final String? pendingProfileName;
+  final bool profileNameSaving;
+  final Future<void> Function()? onRetryProfileName;
   final Future<List<ProjectPost>> Function()? loadProjects;
   final User? user;
   final AuthService? auth;
@@ -40,7 +57,9 @@ class _HomeScreenState extends State<HomeScreen> {
   int _currentIndex = 0;
   final ProjectApiService _projectApi = ProjectApiService();
   List<ProjectPost> _allPosts = [];
-  bool _isLoading = true;
+  bool _isLoading = false;
+  bool _availableOnly = false;
+  Timer? _searchTimer;
   bool _loadFailed = false;
   String? _loadError;
 
@@ -53,10 +72,21 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
+    _currentIndex = widget.initialIndex;
     _loadBackendProjects();
   }
 
+  @override
+  void didUpdateWidget(covariant HomeScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.initialIndex != widget.initialIndex &&
+        _currentIndex == oldWidget.initialIndex) {
+      _currentIndex = widget.initialIndex;
+    }
+  }
+
   Future<void> _loadBackendProjects() async {
+    if (_isLoading) return;
     setState(() {
       _isLoading = true;
       _loadFailed = false;
@@ -85,21 +115,64 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   void dispose() {
+    _searchTimer?.cancel();
     _searchController.dispose();
     super.dispose();
   }
 
+  void _searchChanged(String query) {
+    _searchTimer?.cancel();
+    _searchTimer = Timer(const Duration(milliseconds: 250), () {
+      if (mounted) setState(() => _searchQuery = query);
+    });
+  }
+
+  void _clearSearch() {
+    _searchTimer?.cancel();
+    _searchController.clear();
+    setState(() => _searchQuery = '');
+  }
+
+  void _resetFilters({bool explore = false}) {
+    _searchTimer?.cancel();
+    _searchController.clear();
+    setState(() {
+      _searchQuery = '';
+      _selectedRole = null;
+      _selectedType = null;
+      _availableOnly = false;
+      if (explore) _currentIndex = 1;
+    });
+  }
+
+  List<ProjectPost> _newestFirst(Iterable<ProjectPost> source) {
+    final posts = source.toList();
+    posts.sort((a, b) {
+      if (a.createdAt == null) return b.createdAt == null ? 0 : 1;
+      if (b.createdAt == null) return -1;
+      return b.createdAt!.compareTo(a.createdAt!);
+    });
+    return posts;
+  }
+
+  List<ProjectPost> get _latestPosts => _newestFirst(_allPosts);
+
   List<ProjectPost> get _filteredPosts {
     final posts = _allPosts.where((post) {
-      // 1. 카테고리 필터
-      if (_selectedType != null && post.type != _selectedType) {
-        return false;
-      }
+      if (_selectedType != null && post.type != _selectedType) return false;
       if (_selectedRole != null &&
           !post.roles.any((role) => role.roleName == _selectedRole)) {
         return false;
       }
-      // 3. 검색어 필터 (제목, 소개, 필요 기술, 역할)
+      if (_availableOnly &&
+          (!post.isOpen ||
+              !post.roles.any(
+                (role) =>
+                    role.hasAvailableSeat &&
+                    (_selectedRole == null || role.roleName == _selectedRole),
+              ))) {
+        return false;
+      }
       if (_searchQuery.isNotEmpty) {
         final q = _searchQuery.trim().toLowerCase();
         final matchesTitle = post.title.toLowerCase().contains(q);
@@ -115,13 +188,8 @@ class _HomeScreenState extends State<HomeScreen> {
         }
       }
       return true;
-    }).toList();
-    posts.sort((a, b) {
-      if (a.createdAt == null) return b.createdAt == null ? 0 : 1;
-      if (b.createdAt == null) return -1;
-      return b.createdAt!.compareTo(a.createdAt!);
     });
-    return posts;
+    return _newestFirst(posts);
   }
 
   @override
@@ -195,6 +263,10 @@ class _HomeScreenState extends State<HomeScreen> {
                     : const SizedBox.shrink(),
                 _currentIndex == 2
                     ? MatchingScreen(
+                        loadProfile: widget.user == null
+                            ? null
+                            : ProfileApiService().fetch,
+                        onExplore: () => _resetFilters(explore: true),
                         loadRecommendations: widget.user == null
                             ? null
                             : _projectApi.fetchRecommendations,
@@ -203,6 +275,12 @@ class _HomeScreenState extends State<HomeScreen> {
                 _currentIndex == 3
                     ? ProfileScreen(
                         profile: widget.profile,
+                        profileLoading: widget.profileLoading,
+                        profileError: widget.profileError,
+                        onRetry: widget.onProfileRetry,
+                        pendingProfileName: widget.pendingProfileName,
+                        profileNameSaving: widget.profileNameSaving,
+                        onRetryProfileName: widget.onRetryProfileName,
                         user: widget.user,
                         auth: widget.auth,
                         onSignOut: widget.onSignOut,
@@ -231,27 +309,18 @@ class _HomeScreenState extends State<HomeScreen> {
             ])
               BottomNavigationBarItem(
                 label: tab.$2,
-                icon: Padding(
-                  padding: const EdgeInsets.only(bottom: 7),
-                  child: SvgPicture.asset(
-                    'assets/home/${tab.$1}.svg',
-                    width: 20,
-                    height: 20,
-                    colorFilter: const ColorFilter.mode(
-                      Color(0xFF646367),
-                      BlendMode.srcIn,
-                    ),
-                  ),
-                ),
-                activeIcon: Padding(
-                  padding: const EdgeInsets.only(bottom: 7),
-                  child: SvgPicture.asset(
-                    'assets/home/${tab.$1}.svg',
-                    width: 20,
-                    height: 20,
-                    colorFilter: const ColorFilter.mode(
-                      devLinkInk,
-                      BlendMode.srcIn,
+                icon: Builder(
+                  builder: (context) => Padding(
+                    padding: const EdgeInsets.only(bottom: 7),
+                    child: SvgPicture.asset(
+                      'assets/home/${tab.$1}.svg',
+                      width: 20,
+                      height: 20,
+                      colorFilter: ColorFilter.mode(
+                        IconTheme.of(context).color ??
+                            Theme.of(context).colorScheme.onSurfaceVariant,
+                        BlendMode.srcIn,
+                      ),
                     ),
                   ),
                 ),
@@ -323,7 +392,14 @@ class _HomeScreenState extends State<HomeScreen> {
   );
 
   Widget _buildHomeTab(BuildContext context, {bool explore = false}) {
-    final posts = _filteredPosts;
+    final allMatchingPosts = _filteredPosts;
+    final posts = explore ? allMatchingPosts : _latestPosts.take(3).toList();
+    final hasActiveFilters =
+        _searchQuery.isNotEmpty ||
+        _selectedRole != null ||
+        _selectedType != null ||
+        _availableOnly;
+
     return RefreshIndicator(
       onRefresh: _loadBackendProjects,
       child: CustomScrollView(
@@ -332,126 +408,123 @@ class _HomeScreenState extends State<HomeScreen> {
         slivers: [
           SliverToBoxAdapter(
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(24, 17, 24, 16),
+              padding: const EdgeInsets.fromLTRB(24, 20, 24, 16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
                     explore ? '교내 프로젝트 탐색' : '우리 학교에서\n팀원을 찾아보세요',
-                    style: const TextStyle(
-                      fontFamily: 'NotoSansKR',
-                      fontSize: 30,
-                      height: 1.3,
-                      letterSpacing: -0.8,
-                      fontWeight: FontWeight.w700,
-                      color: devLinkInk,
-                    ),
+                    style: Theme.of(context).textTheme.displaySmall,
                   ),
                   const SizedBox(height: 6),
-                  const Text(
-                    '동아리·교내 대회·전공 프로젝트 팀원 모집',
-                    style: TextStyle(
-                      fontFamily: 'NotoSansKR',
-                      fontSize: 14,
-                      height: 22 / 14,
-                      color: Color(0xFF646367),
+                  Text(
+                    explore
+                        ? '관심 기술과 역할에 맞는 팀을 찾아보세요.'
+                        : '동아리·교내 대회·전공 프로젝트 팀원 모집',
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
                   ),
                 ],
               ),
             ),
           ),
-          SliverToBoxAdapter(
-            child: HomeFilterBar(
-              searchController: _searchController,
-              selectedType: _selectedType,
-              selectedRole: _selectedRole,
-              onTypeSelected: (type) => setState(() => _selectedType = type),
-              onRoleSelected: (role) => setState(() => _selectedRole = role),
-              onSearchChanged: (query) => setState(() => _searchQuery = query),
-              onSearchClear: () => setState(() => _searchQuery = ''),
-            ),
-          ),
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(24, 10, 24, 8),
-              child: Row(
-                children: [
-                  const Expanded(
-                    child: Text(
-                      '교내 모집 프로젝트',
-                      style: TextStyle(
-                        fontFamily: 'NotoSansKR',
-                        fontSize: 20,
-                        height: 1.4,
-                        letterSpacing: -0.4,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                  TextButton(
-                    onPressed: () => setState(() {
-                      _currentIndex = 1;
-                      _selectedRole = null;
-                      _selectedType = null;
-                      _searchQuery = '';
-                      _searchController.clear();
-                    }),
-                    child: const Text(
-                      '전체 보기',
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: Color(0xFF646367),
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                ],
+          if (explore)
+            SliverToBoxAdapter(
+              child: HomeFilterBar(
+                searchController: _searchController,
+                selectedType: _selectedType,
+                selectedRole: _selectedRole,
+                onTypeSelected: (type) => setState(() => _selectedType = type),
+                onRoleSelected: (role) => setState(() => _selectedRole = role),
+                onSearchChanged: _searchChanged,
+                onSearchClear: _clearSearch,
               ),
-            ),
-          ),
-          if (_isLoading)
-            const SliverFillRemaining(
-              hasScrollBody: false,
-              child: Center(child: CircularProgressIndicator()),
             )
-          else if (_loadFailed)
-            SliverFillRemaining(
-              hasScrollBody: false,
-              child: Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(
-                        Icons.cloud_off_outlined,
-                        size: 32,
-                        color: Color(0xFF646367),
-                      ),
-                      const SizedBox(height: 16),
-                      Text(
-                        _loadError ?? '프로젝트를 불러오지 못했어요.',
-                        textAlign: TextAlign.center,
-                      ),
-                      const SizedBox(height: 8),
-                      const Text(
-                        '연결 상태를 확인하고 다시 시도해 주세요.',
-                        textAlign: TextAlign.center,
-                      ),
-                      const SizedBox(height: 16),
-                      OutlinedButton(
-                        onPressed: _loadBackendProjects,
-                        child: const Text('다시 시도'),
-                      ),
-                    ],
-                  ),
+          else
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(24, 4, 24, 8),
+                child: OutlinedButton.icon(
+                  onPressed: () => setState(() => _currentIndex = 1),
+                  icon: const Icon(Icons.search),
+                  label: const Text('모집 글 둘러보기'),
                 ),
               ),
+            ),
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(24, 12, 24, 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      explore ? '검색 결과' : '최근 모집 글',
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                  ),
+                  if (explore && hasActiveFilters)
+                    TextButton(
+                      onPressed: _resetFilters,
+                      child: const Text('필터 초기화'),
+                    )
+                  else if (!explore)
+                    TextButton(
+                      onPressed: () => setState(() => _currentIndex = 1),
+                      child: const Text('모두 보기'),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          if (explore)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 24),
+                child: Wrap(
+                  spacing: 10,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    if (widget.user != null)
+                      TextButton(
+                        onPressed: () =>
+                            Navigator.of(context).pushNamed('/projects/recent'),
+                        child: const Text('최근 본 모집 글'),
+                      ),
+                    FilterChip(
+                      label: const Text('지원 가능한 글만 보기'),
+                      selected: _availableOnly,
+                      onSelected: (value) =>
+                          setState(() => _availableOnly = value),
+                    ),
+                    if (!_isLoading && !_loadFailed)
+                      Text('검색 결과 ${allMatchingPosts.length}개'),
+                  ],
+                ),
+              ),
+            ),
+          if (_isLoading && _allPosts.isEmpty)
+            const SliverPadding(
+              padding: EdgeInsets.symmetric(horizontal: 24),
+              sliver: SliverToBoxAdapter(child: LoadSkeleton()),
+            ),
+          if (_loadFailed)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 24),
+                child: LoadNotice(
+                  _loadError ?? '프로젝트를 불러오지 못했어요.',
+                  onAction: _loadBackendProjects,
+                  isError: true,
+                ),
+              ),
+            ),
+          if (posts.isEmpty && !_isLoading && !_loadFailed)
+            SliverFillRemaining(
+              hasScrollBody: false,
+              child: _buildEmptyState(explore: explore),
             )
-          else if (posts.isEmpty)
-            SliverFillRemaining(hasScrollBody: false, child: _buildEmptyState())
-          else
+          else if (posts.isNotEmpty)
             SliverPadding(
               padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
               sliver: SliverList.builder(
@@ -472,7 +545,7 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildEmptyState() {
+  Widget _buildEmptyState({required bool explore}) {
     return Padding(
       padding: const EdgeInsets.all(24),
       child: Center(
@@ -499,15 +572,18 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             const SizedBox(height: 16),
             OutlinedButton(
-              onPressed: () {
-                setState(() {
-                  _searchController.clear();
-                  _searchQuery = '';
-                  _selectedType = null;
-                  _selectedRole = null;
-                });
-              },
-              child: const Text('필터 초기화'),
+              onPressed: _allPosts.isEmpty
+                  ? () => Navigator.of(context).pushNamed('/projects/create')
+                  : explore
+                  ? _resetFilters
+                  : () => setState(() => _currentIndex = 1),
+              child: Text(
+                _allPosts.isEmpty
+                    ? '모집 글 등록하기'
+                    : explore
+                    ? '필터 초기화'
+                    : '모집 글 둘러보기',
+              ),
             ),
           ],
         ),
@@ -528,12 +604,51 @@ class AccountHome extends StatefulWidget {
 
 class _AccountHomeState extends State<AccountHome> {
   bool _signingOut = false;
+  bool _savingProfileName = false;
+  bool _openProfileForPendingName = false;
+  String? _pendingProfileName;
   late Future<UserProfile> _profile;
 
   @override
   void initState() {
     super.initState();
     _profile = ProfileApiService().sync();
+    _pendingProfileName = widget.auth.pendingProfileName;
+    _openProfileForPendingName = _pendingProfileName != null;
+    unawaited(_restorePendingProfileName());
+  }
+
+  Future<void> _restorePendingProfileName() async {
+    final name = await widget.auth.restorePendingProfileName();
+    if (!mounted || name == null) return;
+    setState(() {
+      _pendingProfileName = name;
+      _openProfileForPendingName = true;
+    });
+  }
+
+  Future<void> _retryPendingProfileName() async {
+    if (_savingProfileName || _pendingProfileName == null) return;
+    setState(() => _savingProfileName = true);
+    try {
+      await widget.auth.retryPendingProfileName();
+      if (mounted) {
+        setState(() => _pendingProfileName = null);
+        _retryProfile();
+        showAuthMessage(context, '프로필 이름을 저장했어요.');
+      }
+    } catch (error) {
+      if (mounted) {
+        showAuthMessage(
+          context,
+          error is FirebaseAuthException
+              ? authErrorMessage(error)
+              : '프로필 이름 저장에 실패했어요. 연결을 확인하고 다시 시도해 주세요.',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _savingProfileName = false);
+    }
   }
 
   Future<void> _signOut() async {
@@ -554,52 +669,31 @@ class _AccountHomeState extends State<AccountHome> {
     }
   }
 
+  void _retryProfile() {
+    setState(() => _profile = ProfileApiService().sync());
+  }
+
   @override
   Widget build(BuildContext context) {
     return FutureBuilder<UserProfile>(
       future: _profile,
-      builder: (context, snapshot) {
-        if (snapshot.hasData) {
-          return HomeScreen(
-            user: widget.user,
-            auth: widget.auth,
-            profile: snapshot.data,
-            onSignOut: _signingOut ? null : _signOut,
-          );
-        }
-        return Scaffold(
-          body: SafeArea(
-            child: Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: snapshot.hasError
-                    ? Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            snapshot.error is ApiException
-                                ? (snapshot.error as ApiException).message
-                                : '회원 정보를 연결하지 못했어요.',
-                            textAlign: TextAlign.center,
-                          ),
-                          TextButton(
-                            onPressed: () => setState(
-                              () => _profile = ProfileApiService().sync(),
-                            ),
-                            child: const Text('다시 시도'),
-                          ),
-                          TextButton(
-                            onPressed: _signingOut ? null : _signOut,
-                            child: const Text('로그아웃'),
-                          ),
-                        ],
-                      )
-                    : const CircularProgressIndicator(),
-              ),
-            ),
-          ),
-        );
-      },
+      builder: (context, snapshot) => HomeScreen(
+        user: widget.user,
+        auth: widget.auth,
+        profile: snapshot.data,
+        profileLoading: snapshot.connectionState == ConnectionState.waiting,
+        profileError: snapshot.hasError
+            ? snapshot.error is ApiException
+                  ? (snapshot.error as ApiException).message
+                  : '회원 정보를 불러오지 못했어요.'
+            : null,
+        onProfileRetry: _retryProfile,
+        initialIndex: _openProfileForPendingName ? 3 : 0,
+        pendingProfileName: _pendingProfileName,
+        profileNameSaving: _savingProfileName,
+        onRetryProfileName: _retryPendingProfileName,
+        onSignOut: _signingOut ? null : _signOut,
+      ),
     );
   }
 }

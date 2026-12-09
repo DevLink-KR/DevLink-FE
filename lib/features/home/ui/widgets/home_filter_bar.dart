@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
+import '../../../../app/selection_colors.dart';
 import '../../data/project_model.dart';
 import '../../../../core/models/backend_models.dart';
 
@@ -37,10 +38,6 @@ class HomeFilterBar extends StatelessWidget {
             hintStyle: const TextStyle(color: Color(0xFF646367), fontSize: 14),
             filled: true,
             fillColor: const Color(0xFFF6F5F7),
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: 14,
-              vertical: 15,
-            ),
             prefixIcon: Padding(
               padding: const EdgeInsets.all(15),
               child: SvgPicture.asset(
@@ -59,14 +56,6 @@ class HomeFilterBar extends StatelessWidget {
                       onSearchClear();
                     },
                   ),
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: BorderSide.none,
-            ),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: BorderSide.none,
-            ),
           ),
         ),
         const SizedBox(height: 16),
@@ -86,27 +75,23 @@ class HomeFilterBar extends StatelessWidget {
                     showCheckmark: false,
                     onSelected: (_) =>
                         onRoleSelected(role == '전체' ? null : role),
-                    selectedColor: const Color(0xFF2F2F2F),
                     backgroundColor: Colors.white,
-                    labelStyle: TextStyle(
-                      fontFamily: 'NotoSansKR',
-                      fontSize: 13,
-                      fontWeight: role == (selectedRole ?? '전체')
-                          ? FontWeight.w700
-                          : FontWeight.w500,
-                      color: role == (selectedRole ?? '전체')
-                          ? Colors.white
-                          : const Color(0xFF646367),
+                    labelStyle: SelectionColors.of(context).label(
+                      TextStyle(
+                        fontFamily: 'NotoSansKR',
+                        fontSize: 13,
+                        fontWeight: role == (selectedRole ?? '전체')
+                            ? FontWeight.w700
+                            : FontWeight.w500,
+                      ),
+                      const Color(0xFF646367),
                     ),
                     padding: const EdgeInsets.symmetric(
                       horizontal: 12,
                       vertical: 10,
                     ),
-                    side: BorderSide(
-                      color: role == (selectedRole ?? '전체')
-                          ? const Color(0xFF2F2F2F)
-                          : const Color(0xFFE7E6E9),
-                    ),
+                    side: SelectionColors.of(context)
+                        .border(const BorderSide(color: Color(0xFFE7E6E9))),
                     shape: const StadiumBorder(),
                   ),
                 ),

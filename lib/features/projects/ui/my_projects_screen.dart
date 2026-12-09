@@ -172,7 +172,6 @@ class _MyProjectsScreenState extends State<MyProjectsScreen> {
                         ChoiceChip(
                           label: Text(filter),
                           selected: _filter == filter,
-                          selectedColor: devLinkAccent.withAlpha(45),
                           onSelected: (_) => setState(() => _filter = filter),
                         ),
                     ],

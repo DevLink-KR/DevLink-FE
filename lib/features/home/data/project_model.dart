@@ -32,6 +32,15 @@ class ProjectRole {
       requiredCount <= 0 ||
       (currentCount != null && currentCount! >= requiredCount);
 
+  bool get hasAvailableSeat => currentCount != null && !isFilled;
+
+  String get availabilityLabel {
+    final count = currentCount;
+    if (count == null) return '모집 $requiredCount명 · 남은 자리 확인 불가';
+    final remaining = requiredCount - count;
+    return '$count/$requiredCount명 · 남은 자리 ${remaining < 0 ? 0 : remaining}명';
+  }
+
   String get countLabel => currentCount == null
       ? '모집 $requiredCount명'
       : '$currentCount/$requiredCount명';

@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../../app/app_theme.dart';
+import '../../app/selection_colors.dart';
 import '../../core/network/api_client.dart';
+import '../../core/widgets/load_state.dart';
 import 'data/application_item.dart';
 
 class ApplicationsScreen extends StatefulWidget {
@@ -36,13 +38,14 @@ class _ApplicationsScreenState extends State<ApplicationsScreen> {
     _load();
   }
 
-  Future<void> _load() async {
+  Future<void> _load({bool changedTab = false}) async {
+    if (_loading && !changedTab) return;
     final request = ++_request;
     final received = _received;
     setState(() {
       _loading = true;
       _error = null;
-      _items = [];
+      if (changedTab) _items = [];
     });
     try {
       final loader = widget.loadApplications;
@@ -98,6 +101,7 @@ class _ApplicationsScreenState extends State<ApplicationsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final selection = SelectionColors.of(context);
     final body = Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 720),
@@ -134,19 +138,19 @@ class _ApplicationsScreenState extends State<ApplicationsScreen> {
                             style: TextButton.styleFrom(
                               minimumSize: const Size(0, 44),
                               backgroundColor: received == _received
-                                  ? Colors.white
+                                  ? selection.selectedSurface
                                   : Colors.transparent,
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(9),
                               ),
                               foregroundColor: received == _received
-                                  ? devLinkInk
+                                  ? selection.scheme.primary
                                   : const Color(0xFF646367),
-                            ),
+                            ).copyWith(overlayColor: selection.overlay),
                             onPressed: () {
                               if (_received != received) {
                                 setState(() => _received = received);
-                                _load();
+                                _load(changedTab: true);
                               }
                             },
                             child: Text(
@@ -166,16 +170,16 @@ class _ApplicationsScreenState extends State<ApplicationsScreen> {
                 ),
               ),
               const SizedBox(height: 15),
-              if (_loading)
-                const Padding(
-                  padding: EdgeInsets.all(40),
-                  child: Center(child: CircularProgressIndicator()),
-                )
-              else if (_error != null)
-                _notice(_error!, retry: widget.loadApplications != null)
-              else if (_items.isEmpty)
-                _notice(_received ? '아직 받은 지원이 없어요.' : '아직 보낸 지원이 없어요.')
-              else
+              if (_loading && _items.isEmpty) const LoadSkeleton(),
+              if (_error != null)
+                LoadNotice(
+                  _error!,
+                  onAction: widget.loadApplications == null ? null : _load,
+                  isError: true,
+                ),
+              if (!_loading && _error == null && _items.isEmpty)
+                LoadNotice(_received ? '아직 받은 지원이 없어요.' : '아직 보낸 지원이 없어요.'),
+              if (_items.isNotEmpty)
                 for (final item in _items) ...[
                   if (_received)
                     Container(
@@ -230,27 +234,6 @@ class _ApplicationsScreenState extends State<ApplicationsScreen> {
       body: SafeArea(child: body),
     );
   }
-
-  Widget _notice(String message, {bool retry = false}) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 40),
-    child: Column(
-      children: [
-        Text(
-          message,
-          textAlign: TextAlign.center,
-          style: const TextStyle(
-            fontSize: 14,
-            height: 1.6,
-            color: Color(0xFF646367),
-          ),
-        ),
-        if (retry) ...[
-          const SizedBox(height: 16),
-          OutlinedButton(onPressed: _load, child: const Text('다시 시도')),
-        ],
-      ],
-    ),
-  );
 
   Widget _card(ApplicationItem item) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),

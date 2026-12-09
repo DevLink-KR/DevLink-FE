@@ -1,18 +1,30 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart' as fb;
 import 'package:google_sign_in/google_sign_in.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class AuthService {
-  AuthService(this._auth, this._firestore);
+  AuthService(
+    this._auth,
+    this._firestore, {
+    SharedPreferencesAsync? preferences,
+  }) : _providedPreferences = preferences;
 
   final fb.FirebaseAuth? _auth;
   final FirebaseFirestore? _firestore;
+  final SharedPreferencesAsync? _providedPreferences;
+  late final SharedPreferencesAsync _preferences =
+      _providedPreferences ?? SharedPreferencesAsync();
   final _google = GoogleSignIn.instance;
   Future<void>? _googleInitialization;
+  String? _pendingProfileName;
+  String? _pendingProfileUid;
 
   late final Stream<fb.User?> users =
       _auth?.userChanges() ?? const Stream.empty();
   fb.User? get currentUser => _auth?.currentUser;
+  String? get pendingProfileName =>
+      _pendingProfileUid == currentUser?.uid ? _pendingProfileName : null;
 
   fb.FirebaseAuth get firebase =>
       _auth ?? (throw StateError('Firebase 초기화 실패'));
@@ -26,13 +38,93 @@ class AuthService {
       email: email,
       password: password,
     );
+    final displayName = name.trim();
+    _rememberPendingProfileName(credential.user!.uid, displayName);
     try {
-      await credential.user!.updateDisplayName(name);
-      await loadProfileName(credential.user!);
+      try {
+        await _preferences.setString(
+          _pendingProfileNameKey(credential.user!.uid),
+          displayName,
+        );
+      } catch (_) {
+        // Keep the in-memory recovery path available if local storage is unavailable.
+      }
+      await _saveProfileName(credential.user!, displayName);
+      await _clearPendingProfileName(credential.user!.uid);
       return true;
     } on Exception {
       return false;
     }
+  }
+
+  Future<String?> restorePendingProfileName() async {
+    final user = currentUser;
+    if (user == null) return null;
+    if (_pendingProfileUid == user.uid && _pendingProfileName != null) {
+      return _pendingProfileName;
+    }
+    try {
+      final name = await _preferences.getString(
+        _pendingProfileNameKey(user.uid),
+      );
+      if (name == null || name.trim().isEmpty) return null;
+      _rememberPendingProfileName(user.uid, name);
+      return name;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> retryPendingProfileName() async {
+    final user = currentUser;
+    if (user == null) throw StateError('로그인이 필요해요.');
+    final name = pendingProfileName ?? await restorePendingProfileName();
+    if (name == null || name.trim().isEmpty) {
+      throw StateError('다시 저장할 프로필 이름이 없어요.');
+    }
+
+    try {
+      await _saveProfileName(user, name.trim());
+      await _clearPendingProfileName(user.uid);
+    } on Exception {
+      _rememberPendingProfileName(user.uid, name.trim());
+      rethrow;
+    }
+  }
+
+  String _pendingProfileNameKey(String uid) =>
+      'devlink.pending_profile_name.$uid';
+
+  void _rememberPendingProfileName(String uid, String name) {
+    _pendingProfileUid = uid;
+    _pendingProfileName = name;
+  }
+
+  Future<void> _clearPendingProfileName(String uid) async {
+    try {
+      await _preferences.remove(_pendingProfileNameKey(uid));
+    } catch (_) {
+      // A later retry is safe because the profile write is idempotent.
+    }
+    if (_pendingProfileUid == uid) {
+      _pendingProfileUid = null;
+      _pendingProfileName = null;
+    }
+  }
+
+  Future<void> _saveProfileName(fb.User user, String name) async {
+    await user.updateDisplayName(name);
+    final firestore = _firestore;
+    if (firestore == null) return;
+
+    final reference = firestore.collection('users').doc(user.uid);
+    await firestore.runTransaction((transaction) async {
+      final snapshot = await transaction.get(reference);
+      transaction.set(reference, <String, Object>{
+        'displayName': name,
+        if (!snapshot.exists) 'createdAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+    });
   }
 
   Future<void> _initializeGoogle() async {

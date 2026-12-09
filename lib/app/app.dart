@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
@@ -9,6 +11,8 @@ import '../features/home/home_screen.dart';
 import '../features/projects/ui/project_create_screen.dart';
 import '../features/projects/ui/project_detail_screen.dart';
 import '../features/projects/ui/my_projects_screen.dart';
+import '../features/projects/data/recent_projects.dart';
+import '../features/projects/ui/recent_projects_screen.dart';
 import '../features/profile/ui/profile_edit_screen.dart';
 import '../features/profile/data/profile_draft.dart';
 import '../features/profile/data/profile_api_service.dart';
@@ -17,15 +21,91 @@ import '../core/network/api_client.dart';
 import '../features/application/data/application_api_service.dart';
 import 'app_theme.dart';
 
-class DevLinkApp extends StatelessWidget {
+class DevLinkApp extends StatefulWidget {
   const DevLinkApp({super.key, this.auth, this.authUnavailableMessage});
 
   final AuthService? auth;
   final String? authUnavailableMessage;
 
   @override
+  State<DevLinkApp> createState() => _DevLinkAppState();
+}
+
+class _DevLinkAppState extends State<DevLinkApp> {
+  final _navigatorKey = GlobalKey<NavigatorState>();
+  StreamSubscription<UnauthorizedApiEvent>? _unauthorizedSubscription;
+  StreamSubscription<User?>? _userSubscription;
+  String? _expiredUserId;
+  bool _handlingSessionExpiry = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _unauthorizedSubscription = ApiClient.unauthorizedResponses.listen(
+      _handleUnauthorized,
+    );
+    final auth = widget.auth;
+    if (auth != null) {
+      _userSubscription = auth.users.listen((user) {
+        if (user != null && !_handlingSessionExpiry) {
+          _expiredUserId = null;
+        }
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _unauthorizedSubscription?.cancel();
+    _userSubscription?.cancel();
+    super.dispose();
+  }
+
+  void _handleUnauthorized(UnauthorizedApiEvent event) {
+    final auth = widget.auth;
+    final user = auth?.currentUser;
+    if (auth == null || user == null) return;
+    if (event.userId != null && event.userId != user.uid) return;
+    if (_handlingSessionExpiry || _expiredUserId == user.uid) return;
+
+    _expiredUserId = user.uid;
+    _handlingSessionExpiry = true;
+    unawaited(_expireSession(auth, user.uid));
+  }
+
+  Future<void> _expireSession(AuthService auth, String userId) async {
+    try {
+      await auth.signOut();
+    } catch (_) {
+      // Always return to the login screen even if provider sign-out fails.
+    }
+    if (!mounted || _expiredUserId != userId) {
+      _handlingSessionExpiry = false;
+      return;
+    }
+
+    final navigator = _navigatorKey.currentState;
+    if (navigator != null) {
+      navigator.pushAndRemoveUntil<void>(
+        MaterialPageRoute<void>(
+          builder: (_) => LoginScreen(
+            auth: auth,
+            sessionExpiredMessage: '로그인 세션이 만료됐어요. 다시 로그인해 주세요.',
+            onSessionResumed: () {
+              _expiredUserId = null;
+              _handlingSessionExpiry = false;
+            },
+          ),
+        ),
+        (_) => false,
+      );
+    }
+    _handlingSessionExpiry = false;
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final service = auth;
+    final service = widget.auth;
     final projectApi = ProjectApiService();
     final applicationApi = ApplicationApiService();
 
@@ -41,18 +121,34 @@ class DevLinkApp extends StatelessWidget {
     );
 
     return MaterialApp(
+      navigatorKey: _navigatorKey,
       title: 'DevLink',
       debugShowCheckedModeBanner: false,
       theme: devLinkTheme,
       home: guarded(
         home,
-        LoginScreen(authUnavailableMessage: authUnavailableMessage),
+        LoginScreen(authUnavailableMessage: widget.authUnavailableMessage),
       ),
       routes: {
         '/projects': (_) => guarded(home, const HomeScreen()),
         '/projects/detail': (_) => guarded(
-          (_) => const ProjectDetailScreen(),
+          (user) => ProjectDetailScreen(
+            key: ValueKey(user?.uid),
+            loadProject: projectApi.fetchProject,
+            onViewed: user == null
+                ? null
+                : (post) =>
+                      RecentProjects(user.uid)
+                          .record(RecentProject(post.id, post.title)),
+          ),
           const ProjectDetailScreen(),
+        ),
+        '/projects/recent': (_) => guarded(
+          (user) => RecentProjectsScreen(
+            key: ValueKey(user!.uid),
+            history: RecentProjects(user.uid),
+          ),
+          const Scaffold(body: Center(child: Text('로그인 후 조회 기록을 볼 수 있어요.'))),
         ),
         '/profile/edit': (_) =>
             guarded((_) => const _ProfileEditor(), const ProfileEditScreen()),
