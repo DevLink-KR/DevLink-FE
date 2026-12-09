@@ -1,6 +1,7 @@
 import '../../../core/network/api_client.dart';
 import '../../../core/models/backend_models.dart';
 import '../../projects/data/project_draft.dart';
+import 'project_recommendation.dart';
 import 'project_model.dart';
 
 class ProjectApiService {
@@ -27,6 +28,26 @@ class ProjectApiService {
 
   Future<ProjectPost> fetchProject(String id) async =>
       _project(await _api.get('/api/projects/$id'));
+
+  Future<List<ProjectRecommendation>> fetchRecommendations() async {
+    final response = await _api.get('/api/projects/recommendations');
+    if (response is! List) {
+      throw const ApiException('추천 프로젝트 응답 형식을 확인해 주세요.');
+    }
+    try {
+      return response.map((value) {
+        final json = value as Map<String, dynamic>;
+        return ProjectRecommendation(
+          project: _project(json['project']),
+          score: json['score'] as int,
+          reasons: (json['reasons'] as List).cast<String>(),
+        );
+      }).toList();
+    } on TypeError {
+      throw const ApiException('추천 프로젝트 필드 형식을 확인해 주세요.');
+    }
+  }
+
   Future<void> create(ProjectDraft draft) async =>
       _api.post('/api/projects', draft.toJson());
 

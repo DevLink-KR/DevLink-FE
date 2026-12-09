@@ -1,41 +1,33 @@
 {
   "project_info": {
-    "project_number": "841858045015",
-    "project_id": "devlink-1bbd4",
-    "storage_bucket": "devlink-1bbd4.firebasestorage.app"
+    "project_number": "756472307892",
+    "project_id": "devlink-kr",
+    "storage_bucket": "devlink-kr.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:841858045015:android:4cef5c5af2fbdcc7f6ff12",
+        "mobilesdk_app_id": "1:756472307892:android:4dd62202bfc9453183f7e1",
         "android_client_info": {
           "package_name": "com.example.devlink"
         }
       },
       "oauth_client": [
         {
-          "client_id": "841858045015-cur9hmtnoqngm8l2rn3kcvu06n7k1pqf.apps.googleusercontent.com",
-          "client_type": 1,
-          "android_info": {
-            "package_name": "com.example.devlink",
-            "certificate_hash": "7b83e3b3a8b45d8e3c1899828ade0be6a161a8d4"
-          }
-        },
-        {
-          "client_id": "841858045015-hhqgi7u9ueebi4j0fn5poepcq6p4cfso.apps.googleusercontent.com",
+          "client_id": "756472307892-os931linq49g4bkvkipvrmmndm1lca7s.apps.googleusercontent.com",
           "client_type": 3
         }
       ],
       "api_key": [
         {
-          "current_key": "AIzaSyDev05S480f7fO6rMO1lYMBU5WftHacoeQ"
+          "current_key": "AIzaSyBCU5gu2wG4LJB-Ka4AotyNPuseMsOHwUo"
         }
       ],
       "services": {
         "appinvite_service": {
           "other_platform_oauth_client": [
             {
-              "client_id": "841858045015-hhqgi7u9ueebi4j0fn5poepcq6p4cfso.apps.googleusercontent.com",
+              "client_id": "756472307892-os931linq49g4bkvkipvrmmndm1lca7s.apps.googleusercontent.com",
               "client_type": 3
             }
           ]

@@ -83,12 +83,12 @@ class ApiClient {
         await requestClient.send(request).timeout(const Duration(seconds: 10)),
       ).timeout(const Duration(seconds: 10));
       if (response.statusCode < 200 || response.statusCode >= 300) {
+        final serverMessage = _errorMessage(response.bodyBytes);
         final message = switch (response.statusCode) {
           401 => '로그인이 만료됐어요. 다시 로그인해 주세요.',
           403 => '이 작업을 수행할 권한이 없어요.',
           404 => '서버에서 요청한 API를 찾지 못했어요.',
-          409 => '이미 처리된 요청이에요.',
-          _ => '서버 요청에 실패했어요. 잠시 후 다시 시도해 주세요.',
+          _ => serverMessage ?? '서버 요청에 실패했어요. 잠시 후 다시 시도해 주세요.',
         };
         throw ApiException(message, statusCode: response.statusCode);
       }
@@ -103,5 +103,23 @@ class ApiClient {
     } finally {
       if (client == null) requestClient.close();
     }
+  }
+
+  String? _errorMessage(List<int> bodyBytes) {
+    if (bodyBytes.isEmpty) return null;
+    try {
+      final body = jsonDecode(utf8.decode(bodyBytes));
+      if (body is Map<String, dynamic>) {
+        final detail = body['detail'];
+        if (detail is String && detail.trim().isNotEmpty) return detail.trim();
+        final message = body['message'];
+        if (message is String && message.trim().isNotEmpty) {
+          return message.trim();
+        }
+      }
+    } on FormatException {
+      return null;
+    }
+    return null;
   }
 }

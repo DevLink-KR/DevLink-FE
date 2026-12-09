@@ -3,23 +3,21 @@
 <plist version="1.0">
 <dict>
 	<key>CLIENT_ID</key>
-	<string>841858045015-p069m9ct38hb1173qtss3loi0hmlvvpj.apps.googleusercontent.com</string>
+	<string>756472307892-11msqo3esm7i7amt3vhqeoqj4r3u01vk.apps.googleusercontent.com</string>
 	<key>REVERSED_CLIENT_ID</key>
-	<string>com.googleusercontent.apps.841858045015-p069m9ct38hb1173qtss3loi0hmlvvpj</string>
-	<key>ANDROID_CLIENT_ID</key>
-	<string>841858045015-cur9hmtnoqngm8l2rn3kcvu06n7k1pqf.apps.googleusercontent.com</string>
+	<string>com.googleusercontent.apps.756472307892-11msqo3esm7i7amt3vhqeoqj4r3u01vk</string>
 	<key>API_KEY</key>
-	<string>AIzaSyBzLRUTO7vo8LuODEP57ERzLH-vWy-kqS0</string>
+	<string>AIzaSyDdy_JnamYmoaRajZzSHNaHKqay5WrKqSA</string>
 	<key>GCM_SENDER_ID</key>
-	<string>841858045015</string>
+	<string>756472307892</string>
 	<key>PLIST_VERSION</key>
 	<string>1</string>
 	<key>BUNDLE_ID</key>
 	<string>com.example.devlink</string>
 	<key>PROJECT_ID</key>
-	<string>devlink-1bbd4</string>
+	<string>devlink-kr</string>
 	<key>STORAGE_BUCKET</key>
-	<string>devlink-1bbd4.firebasestorage.app</string>
+	<string>devlink-kr.firebasestorage.app</string>
 	<key>IS_ADS_ENABLED</key>
 	<false></false>
 	<key>IS_ANALYTICS_ENABLED</key>
@@ -31,6 +29,6 @@
 	<key>IS_SIGNIN_ENABLED</key>
 	<true></true>
 	<key>GOOGLE_APP_ID</key>
-	<string>1:841858045015:ios:85556f784456b3bbf6ff12</string>
+	<string>1:756472307892:ios:bc4d6d81d65ca2f983f7e1</string>
 </dict>
 </plist>

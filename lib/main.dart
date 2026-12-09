@@ -5,13 +5,16 @@ import 'package:flutter/material.dart';
 
 import 'app/app.dart';
 import 'features/auth/data/auth_service.dart';
+import 'firebase_options.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   try {
     if (Firebase.apps.isEmpty) {
-      await Firebase.initializeApp();
+      await Firebase.initializeApp(
+        options: DefaultFirebaseOptions.currentPlatform,
+      );
     }
   } catch (_) {
     runApp(

@@ -16,7 +16,7 @@ class LoginScreen extends StatefulWidget {
   State<LoginScreen> createState() => _LoginScreenState();
 }
 
-enum _SignInMethod { email, google }
+enum _SignInMethod { email, google, github }
 
 class _LoginScreenState extends State<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
@@ -133,7 +133,10 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
               _GitHubSignInButton(
                 onPressed: _signingIn == null
-                    ? () => showAuthMessage(context, 'GitHub 로그인은 준비 중이에요.')
+                    ? () => _signIn(
+                        _SignInMethod.github,
+                        (auth) => auth.signInWithGitHub(),
+                      )
                     : null,
               ),
               AuthFooterLink(

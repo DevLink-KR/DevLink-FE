@@ -55,6 +55,11 @@ class AuthService {
     );
   }
 
+  Future<void> signInWithGitHub() async {
+    final provider = fb.GithubAuthProvider()..addScope('user:email');
+    await firebase.signInWithProvider(provider);
+  }
+
   Future<void> changePassword(
     String currentPassword,
     String newPassword,

@@ -4,14 +4,13 @@ import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../app/app_theme.dart';
 import '../../core/network/api_client.dart';
-import '../application/applications_screen.dart';
-import '../application/data/application_api_service.dart';
 import '../profile/ui/profile_screen.dart';
 import '../auth/data/auth_service.dart';
 import '../auth/ui/auth_widgets.dart';
 import '../auth/ui/login_screen.dart';
 import 'data/project_api_service.dart';
 import 'data/project_model.dart';
+import 'matching_screen.dart';
 import 'ui/widgets/home_filter_bar.dart';
 import 'ui/widgets/project_card.dart';
 import '../profile/data/profile_api_service.dart';
@@ -39,7 +38,6 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   int _currentIndex = 0;
-  final _applications = ApplicationApiService();
   final ProjectApiService _projectApi = ProjectApiService();
   List<ProjectPost> _allPosts = [];
   bool _isLoading = true;
@@ -196,14 +194,10 @@ class _HomeScreenState extends State<HomeScreen> {
                     ? _buildHomeTab(context, explore: true)
                     : const SizedBox.shrink(),
                 _currentIndex == 2
-                    ? ApplicationsScreen(
-                        embedded: true,
-                        loadApplications: widget.user == null
+                    ? MatchingScreen(
+                        loadRecommendations: widget.user == null
                             ? null
-                            : _applications.load,
-                        onDecision: widget.user == null
-                            ? null
-                            : _applications.decide,
+                            : _projectApi.fetchRecommendations,
                       )
                     : const SizedBox.shrink(),
                 _currentIndex == 3
